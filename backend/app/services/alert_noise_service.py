@@ -16,14 +16,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.alert import Alert
-from app.models.constants import ALERT_PROBLEM
+from app.models.constants import ALERT_PROBLEM, SEVERITY_RANK
 
 logger = logging.getLogger(__name__)
-
-# 严重级别排序（数值越大越严重）
-_SEVERITY_RANK = {
-    "未分类": 0, "信息": 1, "警告": 2, "一般严重": 3, "严重": 4, "灾难": 5,
-}
 
 # 触发"主机不可达"类告警的标题关键字（用于父子关联：主机宕机时抑制其服务告警）
 _HOST_DOWN_KEYWORDS = (
@@ -64,7 +59,7 @@ def compute_dedup_key(parsed: dict[str, Any]) -> str:
 
 
 def _severity_rank(severity: str) -> int:
-    return _SEVERITY_RANK.get(severity, 0)
+    return SEVERITY_RANK.get(severity, 0)
 
 
 def _is_host_down_alert(parsed: dict[str, Any]) -> bool:

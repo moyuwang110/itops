@@ -9,7 +9,7 @@
         <el-select v-model="selectedSevs" placeholder="告警级别（可多选）" multiple collapse-tags
                    collapse-tags-tooltip clearable size="default" style="width:200px"
                    @change="loadProblems">
-          <el-option v-for="s in SEV_OPTIONS" :key="s.value"
+          <el-option v-for="s in SEVERITY_OPTIONS" :key="s.value"
                      :label="s.label" :value="s.value" />
         </el-select>
         <el-button type="primary" :icon="Search" @click="loadProblems">查询</el-button>
@@ -28,8 +28,8 @@
         <el-table-column prop="name" label="问题描述" min-width="280" show-overflow-tooltip />
         <el-table-column label="级别" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="severityTag(sevLabel(row.severity))" size="small">
-              {{ sevLabel(row.severity) }}
+            <el-tag :type="severityTag(severityLabel(row.severity))" size="small">
+              {{ severityLabel(row.severity) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -53,20 +53,7 @@
 import { onMounted, ref } from 'vue'
 import { Refresh, Search } from '@element-plus/icons-vue'
 import api from '../../utils/api'
-import { fmtTime, severityTag } from '../../utils/format'
-
-const SEV_MAP = { 0: '未分类', 1: '信息', 2: '警告', 3: '一般严重', 4: '严重', 5: '灾难' }
-const SEV_OPTIONS = [
-  { value: '0', label: '未分类' },
-  { value: '1', label: '信息' },
-  { value: '2', label: '警告' },
-  { value: '3', label: '一般严重' },
-  { value: '4', label: '严重' },
-  { value: '5', label: '灾难' },
-]
-function sevLabel(v) {
-  return SEV_MAP[String(v)] || (v ? String(v) : '未分级')
-}
+import { fmtTime, severityLabel, severityTag, SEVERITY_OPTIONS } from '../../utils/format'
 
 const hostKeyword = ref('')
 const selectedSevs = ref([])

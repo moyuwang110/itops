@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.core.exceptions import BizError
 from app.core.timeutil import to_iso, utcnow
 from app.models.alert import Alert
+from app.models.report import Report
 from app.models.constants import (
     ALERT_PROBLEM,
     ALERT_RESOLVED,
@@ -75,6 +76,10 @@ async def summary(db: AsyncSession = Depends(get_db)) -> dict:
 
     latest = await alert_service.list_alerts(db, page=1, page_size=10)
 
+    report_total = (await db.execute(
+        select(func.count()).select_from(Report)
+    )).scalar() or 0
+
     integrations: list[dict] = []
     labels = {
         "zabbix": "Zabbix", "llm": "大模型",
@@ -106,6 +111,7 @@ async def summary(db: AsyncSession = Depends(get_db)) -> dict:
             "success_rate": success_rate,
         },
         "latest_alerts": latest["items"],
+        "report_total": report_total,
         "integrations": integrations,
         "alert_trend": buckets,
     }

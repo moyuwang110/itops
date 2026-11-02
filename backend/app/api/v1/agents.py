@@ -48,7 +48,12 @@ def _to_dict(a) -> dict:
 @router.get("/providers", summary="可选的大模型供应商列表")
 async def providers() -> list[dict]:
     return [
-        {"provider": k, "label": v["label"], "default_model": v["default_model"]}
+        {
+            "provider": k,
+            "label": v["label"],
+            "default_model": v["default_model"],
+            "default_base_url": v["default_base_url"],
+        }
         for k, v in PROVIDER_META.items()
     ]
 

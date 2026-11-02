@@ -4,6 +4,40 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.3.1] - 2026-10-29
+
+本轮为代码重复专项治理：消除前后端重复实现、清理死代码，并修复一处功能缺陷（定时同步路径绕过告警降噪）。
+
+### 修复
+
+- **定时同步路径绕过告警降噪**（功能缺陷）：后台定时同步（`alert_sync_service`）此前直接 `db.add(Alert(...))` 入库，未经过 `alert_noise_service.evaluate_noise_reduction`，导致同步进来的告警缺少 `dedup_key` / `suppressed` / `correlation_group_id`，风暴期会重复入库。现改为统一走 `alert_service.ingest_alert`，与 Webhook 路径共用同一套降噪决策；新增 `deduped` 计数并写入同步日志
+- **Loki 日志级别漏判 `panic`**：`loki.py` 自带一份 `guess_level` 副本且缺少 `panic` → `fatal` 归一化（Elasticsearch 早已复用共享实现）。现删除本地副本，统一使用 `log_helpers.guess_level`
+
+### 优化
+
+- **告警级别映射统一到 `models/constants.py`**：消除后端 4 份重复的 severity 映射表（`alert_service` / `alert_sync_service` / `api/v1/alerts` / `alert_noise_service`），新增 `SEVERITY_NUM_TO_LABEL` / `SEVERITY_LABEL_TO_NUM` / `SEVERITY_RANK` / `SEVERITY_NUM_TO_LABEL_STR`
+- **vCenter 客户端获取抽取为公共服务**：新增 `backend/app/services/vmware_service.py`（`get_vcenter_client` / `list_vms_safe`），消除 `api/v1/alerts.py` 与 `api/v1/vmware.py` 中逐行等价的两份实现
+- **Graylog / Elasticsearch 查询构造合并到基类**：新增 `LogPlatformClient._build_kv_query()`，消除两个适配器中逐行等价的 `_build_query` / `_query_string`
+- **系统设置输出结构复用 Schema**：`api/v1/configs.py` 中两段重复的 12 字段字典改为复用 `schemas/config.py` 的 `SystemSettingOut`
+- **前端告警表格抽取为公共组件**：新增 `frontend/src/components/AlertTable.vue`，告警列表页与已恢复告警页共用工具栏与表格（差异列通过 props 控制），消除约 70 行重复
+- **前端级别映射与时间格式化统一到 `utils/format.js`**：新增 `SEVERITY_NUM_TO_LABEL` / `SEVERITY_OPTIONS` / `SEVERITY_LABELS` / `severityLabel()`；`ProblemsView` / `ReportListView` / `SettingsView` 移除本地副本；`IPAMView` 移除重复的 `formatTime` 改用共享 `fmtTime`
+- **重复样式收敛到全局**：`.card-header-flex` / `.pager` / `.toolbar` / `.flex-grow` 统一到 `styles/index.css`，移除 DashboardView / WorkbenchView / IPAMView / HostsView / VMsView / ReportListView 中的重复定义
+- **`GET /agents/providers` 补充 `default_base_url`**：前端可直接复用后端供应商元数据，减少硬编码
+
+### 移除
+
+- **删除死代码页面 `frontend/src/views/toolbox/AddressScanView.vue`**（256 行）：`/toolbox/scan` 早已重定向到 `/ipam`，功能被 IPAM 完全覆盖
+- **删除后端未引用函数**：`ipam_service.subnet_addresses_all`、`prompt_builder.dumps_context`、`agent_service.get_default_agent`
+- **删除未引用 Schema**：`schemas/config.py` 中的 `ConfigOut`（`SystemSettingOut` 已启用）
+- **删除前端死代码**：`MonitoringView.vue` 未使用的 `fmtTime` import、`CMDBView.vue` 恒等函数 `formatVal`
+
+### 测试
+
+- 新增 `backend/tests/test_alert_sync.py`（7 个用例）：覆盖同步路径降噪合并、降噪字段写入、主机 IP 填充、级别映射、批量恢复、已恢复告警重新激活、`problem_to_parsed` 结构一致性
+- 扩充 `backend/tests/test_vmware_adapter.py`：新增 `TestVMwareService`（4 个用例）覆盖 vCenter 客户端获取与异常转换
+- 扩充 `backend/tests/test_log_adapters.py`：新增跨平台共享级别识别断言（含 `panic` → `fatal`）
+- 后端测试总数由 138 增至 150，全部通过
+
 ## [0.3.0] - 2026-10-27
 
 ### 新增

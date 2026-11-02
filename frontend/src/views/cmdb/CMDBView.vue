@@ -94,7 +94,7 @@
     <el-drawer v-model="detailOpen" title="CI 详情" size="460px">
       <el-descriptions :column="1" border v-if="currentRow">
         <el-descriptions-item v-for="(v, k) in flatRow(currentRow)" :key="k" :label="k">
-          <span class="detail-value">{{ formatVal(v) }}</span>
+          <span class="detail-value">{{ v }}</span>
         </el-descriptions-item>
       </el-descriptions>
     </el-drawer>
@@ -200,10 +200,6 @@ function flatRow(row) {
     out[label] = val
   }
   return out
-}
-
-function formatVal(v) {
-  return v
 }
 
 function showDetail(row) {

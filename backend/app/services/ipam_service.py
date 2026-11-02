@@ -300,13 +300,6 @@ async def list_addresses(db: AsyncSession, subnet_id: int, status: str = "",
             "items": [_addr_row(a) for a in rows]}
 
 
-async def subnet_addresses_all(db: AsyncSession, subnet_id: int) -> list[dict[str, Any]]:
-    rows = (await db.execute(
-        select(IPAddress).where(IPAddress.subnet_id == subnet_id).order_by(IPAddress.id)
-    )).scalars().all()
-    return [_addr_row(a) for a in rows]
-
-
 async def manual_assign(db: AsyncSession, payload: dict[str, Any],
                         operator: str = "admin") -> dict[str, Any]:
     """手工登记 / 分配 IP。"""

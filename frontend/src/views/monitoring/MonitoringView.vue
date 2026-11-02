@@ -76,7 +76,6 @@ import { computed, onMounted, ref } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import api from '../../utils/api'
 import EChart from '../../components/EChart.vue'
-import { fmtTime } from '../../utils/format'
 import { useThemeStore } from '../../stores/theme'
 
 const theme = useThemeStore()

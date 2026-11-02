@@ -15,27 +15,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.core.exceptions import BizError
-from app.integrations import CLIENT_FACTORIES
-from app.integrations.vmware.errors import VCenterError
-from app.models.constants import ANALYSIS_PROCESSING
+from app.models.constants import ANALYSIS_PROCESSING, SEVERITY_NUM_TO_LABEL
 from app.services import (
     alert_noise_service,
     alert_service,
     analysis_service,
     notify_service,
     report_service,
+    vmware_service,
     zabbix_service,
 )
-from app.services import config_service
 from app.services.analysis_queue import submit_analysis
 
 router = APIRouter(prefix="/alerts", tags=["alerts"],
                    dependencies=[Depends(get_current_user)])
-
-
-_SEVERITY_NUM_TO_LABEL = {
-    0: "未分类", 1: "信息", 2: "警告", 3: "一般严重", 4: "严重", 5: "灾难",
-}
 
 
 def _problem_to_row(p: dict[str, Any]) -> dict[str, Any]:
@@ -49,7 +42,7 @@ def _problem_to_row(p: dict[str, Any]) -> dict[str, Any]:
         "host_id": (p.get("hosts") or [{}])[0].get("host_id") or "",
         "host_ip": "",
         "title": p.get("name") or "",
-        "severity": _SEVERITY_NUM_TO_LABEL.get(int(sev), "-") if sev.isdigit() else (sev or "-"),
+        "severity": SEVERITY_NUM_TO_LABEL.get(int(sev), "-") if sev.isdigit() else (sev or "-"),
         "status": "problem",
         "occurred_at": int(p.get("clock") or 0) * 1000,
         "hosts": p.get("hosts") or [],
@@ -68,7 +61,7 @@ async def list_alerts(
 ) -> dict:
     sev_labels: list[str] | None = None
     if severities:
-        sev_labels = [_SEVERITY_NUM_TO_LABEL[s] for s in severities if 0 <= s <= 5]
+        sev_labels = [SEVERITY_NUM_TO_LABEL[s] for s in severities if 0 <= s <= 5]
         if not sev_labels:
             sev_labels = None
     result = await alert_service.list_alerts(
@@ -230,6 +223,15 @@ async def acknowledge(event_id: str, db: AsyncSession = Depends(get_db)) -> dict
     return {"ok": True, "event_id": alert.event_id, "acknowledged": True}
 
 
+@router.post("/{event_id}/resolve", summary="手动关闭告警（标记已恢复）")
+async def resolve(event_id: str, db: AsyncSession = Depends(get_db)) -> dict:
+    try:
+        alert = await alert_service.resolve_alert(db, event_id)
+    except KeyError:
+        raise BizError("告警不存在", code="not_found", http_status=404)
+    return {"ok": True, "event_id": alert.event_id, "status": alert.status}
+
+
 class BatchAcknowledgeIn(BaseModel):
     event_ids: list[str]
 
@@ -245,22 +247,6 @@ async def acknowledge_batch(payload: BatchAcknowledgeIn, db: AsyncSession = Depe
 # ---------- VMware 联动分析 ----------
 
 
-async def _get_vcenter_client(db: AsyncSession):
-    """获取已启用的 vCenter 客户端（未配置则抛出 BizError）。"""
-    rows = await config_service.list_configs(db, "vmware")
-    vcenter_cfg = next((r for r in rows if r.provider == "vcenter" and r.enabled), None)
-    if vcenter_cfg is None:
-        raise BizError("未配置或未启用 VMware vCenter Server，请先在集成配置中添加。",
-                       code="not_configured", http_status=400)
-    factory = CLIENT_FACTORIES.get("vcenter")
-    if factory is None:
-        raise BizError("vCenter 适配器未就绪", code="adapter_missing", http_status=500)
-    plain = config_service.decrypt_settings(vcenter_cfg)
-    client = factory(plain)
-    await client.connect()
-    return client
-
-
 @router.get("/{event_id}/vmware", summary="告警关联的 VMware 虚拟机信息")
 async def alert_vmware(event_id: str, db: AsyncSession = Depends(get_db)) -> dict:
     """按告警主机名或 IP 匹配 VMware 虚拟机，返回虚拟机详情用于联动分析。"""
@@ -273,14 +259,9 @@ async def alert_vmware(event_id: str, db: AsyncSession = Depends(get_db)) -> dic
     if not host and not host_ip:
         return {"matched": False, "reason": "告警缺少主机名与 IP，无法匹配 VMware", "vm": None}
 
-    client = await _get_vcenter_client(db)
+    client = await vmware_service.get_vcenter_client(db)
     try:
-        try:
-            vms = await client.list_vms()
-        except VCenterError as exc:
-            raise BizError(str(exc), code=exc.code, http_status=exc.http_status)
-        except Exception as exc:  # noqa: BLE001
-            raise BizError(f"获取虚拟机清单失败：{exc}", code="vmware_error", http_status=502)
+        vms = await vmware_service.list_vms_safe(client)
     finally:
         await client.disconnect()
 

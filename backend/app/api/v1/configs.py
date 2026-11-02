@@ -9,11 +9,30 @@ from app.core.database import get_db
 from app.schemas.config import (
     ConfigUpsert,
     SystemSettingIn,
+    SystemSettingOut,
     TestResult,
 )
 from app.services import config_service
 
 router = APIRouter(prefix="/configs", tags=["configs"], dependencies=[Depends(get_current_user)])
+
+
+def _system_setting_out(row) -> SystemSettingOut:
+    """将系统设置行转换为统一的输出结构。"""
+    return SystemSettingOut(
+        auto_analysis=row.auto_analysis,
+        before_minutes=row.before_minutes,
+        after_minutes=row.after_minutes,
+        log_keywords=row.log_keywords,
+        auto_notify_channels=row.auto_notify_channels or [],
+        dedup_enabled=row.dedup_enabled,
+        dedup_window_minutes=row.dedup_window_minutes,
+        suppression_enabled=row.suppression_enabled,
+        correlation_enabled=row.correlation_enabled,
+        storm_threshold=row.storm_threshold,
+        storm_window_minutes=row.storm_window_minutes,
+        auto_analysis_rules=row.auto_analysis_rules or [],
+    )
 
 
 @router.get("", summary="集成配置列表")
@@ -49,20 +68,7 @@ async def test_config(config_id: int, db: AsyncSession = Depends(get_db)) -> Tes
 @router.get("/system", summary="获取系统分析设置")
 async def get_system_setting(db: AsyncSession = Depends(get_db)) -> dict:
     row = await config_service.get_system_setting(db)
-    return {
-        "auto_analysis": row.auto_analysis,
-        "before_minutes": row.before_minutes,
-        "after_minutes": row.after_minutes,
-        "log_keywords": row.log_keywords,
-        "auto_notify_channels": row.auto_notify_channels or [],
-        "dedup_enabled": row.dedup_enabled,
-        "dedup_window_minutes": row.dedup_window_minutes,
-        "suppression_enabled": row.suppression_enabled,
-        "correlation_enabled": row.correlation_enabled,
-        "storm_threshold": row.storm_threshold,
-        "storm_window_minutes": row.storm_window_minutes,
-        "auto_analysis_rules": row.auto_analysis_rules or [],
-    }
+    return _system_setting_out(row).model_dump()
 
 
 @router.put("/system", summary="更新系统分析设置")
@@ -70,17 +76,4 @@ async def update_system_setting(
     payload: SystemSettingIn, db: AsyncSession = Depends(get_db)
 ) -> dict:
     row = await config_service.update_system_setting(db, payload)
-    return {
-        "auto_analysis": row.auto_analysis,
-        "before_minutes": row.before_minutes,
-        "after_minutes": row.after_minutes,
-        "log_keywords": row.log_keywords,
-        "auto_notify_channels": row.auto_notify_channels or [],
-        "dedup_enabled": row.dedup_enabled,
-        "dedup_window_minutes": row.dedup_window_minutes,
-        "suppression_enabled": row.suppression_enabled,
-        "correlation_enabled": row.correlation_enabled,
-        "storm_threshold": row.storm_threshold,
-        "storm_window_minutes": row.storm_window_minutes,
-        "auto_analysis_rules": row.auto_analysis_rules or [],
-    }
+    return _system_setting_out(row).model_dump()

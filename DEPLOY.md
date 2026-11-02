@@ -64,7 +64,7 @@ SQLite 与 PostgreSQL 之间切换仅需改 `DATABASE_URL` 并重启，无额外
 cd backend
 python3.11 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m pytest                         # 运行测试（61+ 个）
+.venv/bin/python -m pytest                         # 运行测试（150 个）
 .venv/bin/python -m uvicorn app.main:app --reload --port 8000
 
 # 前端（Node 22）

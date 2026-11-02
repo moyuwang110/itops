@@ -4,7 +4,7 @@
 
     <el-row :gutter="14">
       <el-col :xs="12" :sm="8" :md="4" v-for="c in statCards" :key="c.label">
-        <el-card shadow="hover" class="stat-card">
+        <el-card shadow="hover" class="stat-card stat-card-link" @click="go(c.to)">
           <div class="stat-icon" :style="{ background: c.bg, color: c.color }">
             <el-icon :size="22"><component :is="c.icon" /></el-icon>
           </div>
@@ -19,6 +19,44 @@
     <el-card shadow="never" style="margin-top: 14px">
       <template #header>
         <div class="card-header-flex">
+          <span>最新告警 TOP5</span>
+          <el-link type="primary" @click="$router.push('/alerts')">全部告警</el-link>
+        </div>
+      </template>
+      <el-table :data="latestTop5" size="small" stripe style="width: 100%">
+        <el-table-column prop="host" label="主机" min-width="130" show-overflow-tooltip />
+        <el-table-column prop="title" label="告警" min-width="220" show-overflow-tooltip />
+        <el-table-column label="级别" width="90">
+          <template #default="{ row }">
+            <el-tag :type="severityTag(row.severity)" size="small">{{ row.severity || '-' }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="86">
+          <template #default="{ row }">
+            <el-tag :type="alertTag(row.status).type" size="small">{{ alertTag(row.status).label }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="分析" width="90">
+          <template #default="{ row }">
+            <el-tag :type="analysisTag(row.analysis_status).type" size="small" effect="plain">
+              {{ analysisTag(row.analysis_status).label }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="110" fixed="right">
+          <template #default="{ row }">
+            <el-link type="primary" @click="$router.push(`/alerts/${row.id}`)">工作台</el-link>
+            <el-link v-if="row.status !== 'resolved'" type="danger" style="margin-left: 8px"
+                     :disabled="resolvingId === row.id" @click="closeAlert(row)">关闭</el-link>
+          </template>
+        </el-table-column>
+        <template #empty><el-empty description="暂无告警" :image-size="60" /></template>
+      </el-table>
+    </el-card>
+
+    <el-card shadow="never" style="margin-top: 14px">
+      <template #header>
+        <div class="card-header-flex">
           <span>24 小时告警趋势</span>
           <span class="text-muted">按小时统计</span>
         </div>
@@ -26,6 +64,23 @@
       <EChart v-if="total24h > 0" :option="trendOption" height="260px" />
       <el-empty v-else description="近 24 小时无告警" :image-size="70" />
     </el-card>
+
+    <el-row :gutter="14" style="margin-top: 14px">
+      <el-col :xs="24" :md="12">
+        <el-card shadow="never">
+          <template #header>24 小时告警级别分布</template>
+          <EChart v-if="hasSeverity" :option="severityOption" height="200px" />
+          <el-empty v-else description="近 24 小时无告警" :image-size="60" />
+        </el-card>
+      </el-col>
+      <el-col :xs="24" :md="12">
+        <el-card shadow="never">
+          <template #header>告警恢复状态</template>
+          <EChart v-if="total24h > 0" :option="statusOption" height="200px" />
+          <el-empty v-else description="近 24 小时无告警" :image-size="60" />
+        </el-card>
+      </el-col>
+    </el-row>
 
     <el-row :gutter="14" style="margin-top: 14px">
       <el-col :xs="24" :md="8" v-for="item in topCards" :key="item.key">
@@ -43,65 +98,11 @@
       </el-col>
     </el-row>
 
-    <el-row :gutter="14" style="margin-top: 14px">
-      <el-col :xs="24" :md="12">
-        <el-card shadow="never">
-          <template #header>24 小时告警级别分布</template>
-          <EChart v-if="hasSeverity" :option="severityOption" height="280px" />
-          <el-empty v-else description="近 24 小时无告警" :image-size="80" />
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :md="12">
-        <el-card shadow="never">
-          <template #header>告警恢复状态</template>
-          <EChart v-if="total24h > 0" :option="statusOption" height="280px" />
-          <el-empty v-else description="近 24 小时无告警" :image-size="80" />
-        </el-card>
-      </el-col>
-    </el-row>
-
-    <el-row :gutter="14" style="margin-top: 14px">
-      <el-col :xs="24" :md="14">
-        <el-card shadow="never">
-          <template #header>
-            <div class="card-header-flex">
-              <span>最新告警</span>
-              <el-link type="primary" @click="$router.push('/alerts')">全部告警</el-link>
-            </div>
-          </template>
-          <el-table :data="summary.latest_alerts" size="small" stripe style="width: 100%">
-            <el-table-column prop="host" label="主机" min-width="110" show-overflow-tooltip />
-            <el-table-column prop="title" label="告警" min-width="160" show-overflow-tooltip />
-            <el-table-column label="级别" width="86">
-              <template #default="{ row }">
-                <el-tag :type="severityTag(row.severity)" size="small">{{ row.severity || '-' }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="状态" width="80">
-              <template #default="{ row }">
-                <el-tag :type="alertTag(row.status).type" size="small">{{ alertTag(row.status).label }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="分析" width="86">
-              <template #default="{ row }">
-                <el-tag :type="analysisTag(row.analysis_status).type" size="small" effect="plain">
-                  {{ analysisTag(row.analysis_status).label }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="70" fixed="right">
-              <template #default="{ row }">
-                <el-link type="primary" @click="$router.push(`/alerts/${row.id}`)">工作台</el-link>
-              </template>
-            </el-table-column>
-            <template #empty><el-empty description="暂无告警" :image-size="60" /></template>
-          </el-table>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :md="10">
-        <el-card shadow="never">
-          <template #header>集成运行状态</template>
-          <div v-for="g in groupedIntegrations" :key="g.type" class="integration-group">
+    <el-card shadow="never" style="margin-top: 14px">
+      <template #header>集成运行状态</template>
+      <el-row :gutter="14">
+        <el-col :xs="24" :sm="12" :md="6" v-for="g in groupedIntegrations" :key="g.type">
+          <div class="integration-group">
             <div class="group-title">{{ g.label }}</div>
             <div v-for="i in g.items" :key="i.type + i.provider + i.name" class="integration-item">
               <div>
@@ -118,26 +119,30 @@
             </div>
             <el-empty v-if="!g.items.length" :description="`未配置${g.label}`" :image-size="40" />
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </el-col>
+      </el-row>
+    </el-card>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../utils/api'
 import EChart from '../components/EChart.vue'
 import { alertTag, analysisTag, severityTag } from '../utils/format'
 import { useThemeStore } from '../stores/theme'
 
 const theme = useThemeStore()
+const router = useRouter()
 const summary = reactive({
   total_24h: 0,
   severity_dist: {},
   status_dist: { problem: 0, resolved: 0 },
   analysis: { success: 0, failed: 0, processing: 0, pending: 0, success_rate: null },
   latest_alerts: [],
+  report_total: 0,
   integrations: [],
   alert_trend: [],
 })
@@ -153,14 +158,15 @@ const hostUsage = reactive({
 
 const total24h = computed(() => summary.total_24h)
 const hasSeverity = computed(() => Object.keys(summary.severity_dist).length > 0)
+const latestTop5 = computed(() => (summary.latest_alerts || []).slice(0, 5))
 
 const statCards = computed(() => [
-  { label: '24 小时告警', value: summary.total_24h, icon: 'Bell', color: '#409eff', bg: 'rgba(64,158,255,.12)' },
-  { label: '分析成功率', value: summary.analysis.success_rate == null ? '-' : `${summary.analysis.success_rate}%`, icon: 'CircleCheck', color: '#67c23a', bg: 'rgba(103,194,58,.12)' },
-  { label: '待处理告警', value: summary.status_dist.problem || 0, icon: 'Warning', color: '#f56c6c', bg: 'rgba(245,108,108,.12)' },
-  { label: '受监控主机', value: hostUsage.available ? hostUsage.host_total : '-', icon: 'Monitor', color: '#909399', bg: 'rgba(144,147,153,.12)' },
-  { label: '代理不可用', value: hostUsage.available ? (hostUsage.availability.unavailable || 0) : '-', icon: 'CircleClose', color: '#f56c6c', bg: 'rgba(245,108,108,.12)' },
-  { label: '启用集成', value: enabledCount.value, icon: 'Connection', color: '#e6a23c', bg: 'rgba(230,162,60,.12)' },
+  { label: '24 小时告警', value: summary.total_24h, icon: 'Bell', color: '#409eff', bg: 'rgba(64,158,255,.12)', to: '/alerts' },
+  { label: '分析成功率', value: summary.analysis.success_rate == null ? '-' : `${summary.analysis.success_rate}%`, icon: 'CircleCheck', color: '#67c23a', bg: 'rgba(103,194,58,.12)', to: '/reports' },
+  { label: '待处理告警', value: summary.status_dist.problem || 0, icon: 'Warning', color: '#f56c6c', bg: 'rgba(245,108,108,.12)', to: '/alerts' },
+  { label: '受监控主机', value: hostUsage.available ? hostUsage.host_total : '-', icon: 'Monitor', color: '#909399', bg: 'rgba(144,147,153,.12)', to: '/monitoring/hosts' },
+  { label: '分析报告', value: summary.report_total ?? 0, icon: 'Document', color: '#9b59b6', bg: 'rgba(155,89,182,.12)', to: '/reports' },
+  { label: '启用集成', value: enabledCount.value, icon: 'Connection', color: '#e6a23c', bg: 'rgba(230,162,60,.12)', to: '/settings' },
 ])
 
 const enabledCount = computed(() => summary.integrations.filter((i) => i.enabled).length)
@@ -272,9 +278,9 @@ const severityOption = computed(() => {
     legend: { bottom: 0, textStyle: { color: theme.isDark ? '#c9d1d9' : '#606266' } },
     series: [{
       type: 'pie',
-      radius: ['42%', '68%'],
-      center: ['50%', '44%'],
-      label: { formatter: '{b}: {c}' },
+      radius: ['40%', '62%'],
+      center: ['50%', '46%'],
+      label: { formatter: '{b}: {c}', fontSize: 11 },
       data: entries.map(([name, value]) => ({ name, value, itemStyle: { color: palette[name] || '#409eff' } })),
     }],
   }
@@ -285,9 +291,9 @@ const statusOption = computed(() => ({
   legend: { bottom: 0, textStyle: { color: theme.isDark ? '#c9d1d9' : '#606266' } },
   series: [{
     type: 'pie',
-    radius: ['55%', '72%'],
-    center: ['50%', '44%'],
-    label: { position: 'center', fontSize: 18, formatter: `${summary.total_24h}\n总告警` },
+    radius: ['50%', '66%'],
+    center: ['50%', '46%'],
+    label: { position: 'center', fontSize: 16, formatter: `${summary.total_24h}\n总告警` },
     data: [
       { name: '未恢复', value: summary.status_dist.problem || 0, itemStyle: { color: '#f56c6c' } },
       { name: '已恢复', value: summary.status_dist.resolved || 0, itemStyle: { color: '#67c23a' } },
@@ -310,6 +316,34 @@ async function loadHostUsage() {
   }
 }
 
+const resolvingId = ref(null)
+
+function go(path) {
+  if (path) router.push(path)
+}
+
+async function closeAlert(row) {
+  try {
+    await ElMessageBox.confirm(
+      `确认关闭「${row.host} - ${row.title}」？关闭后该告警将标记为已恢复。`,
+      '关闭告警',
+      { type: 'warning', confirmButtonText: '关闭', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  resolvingId.value = row.id
+  try {
+    await api.post(`/alerts/${row.event_id}/resolve`)
+    ElMessage.success('告警已关闭')
+    await load()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.message || '关闭失败')
+  } finally {
+    resolvingId.value = null
+  }
+}
+
 onMounted(() => {
   load()
   loadHostUsage()
@@ -322,6 +356,13 @@ onMounted(() => {
   align-items: center;
   gap: 14px;
   padding: 18px;
+}
+.stat-card-link {
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.stat-card-link:hover {
+  transform: translateY(-2px);
 }
 .stat-icon {
   width: 46px;
@@ -340,11 +381,6 @@ onMounted(() => {
 .stat-label {
   font-size: 12px;
   color: var(--el-text-color-secondary);
-}
-.card-header-flex {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
 .top-card {
   margin-bottom: 14px;

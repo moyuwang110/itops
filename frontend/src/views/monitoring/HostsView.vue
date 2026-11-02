@@ -131,15 +131,3 @@ async function load() {
 
 onMounted(load)
 </script>
-
-<style scoped>
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.flex-grow {
-  flex: 1;
-}
-</style>

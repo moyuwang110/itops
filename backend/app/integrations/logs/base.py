@@ -54,6 +54,24 @@ class LogPlatformClient:
     def _error(self, message: str, detail=None) -> IntegrationError:
         return IntegrationError(self.platform, message, detail=detail)
 
+    def _build_kv_query(self, q: LogQuery, host_field: str,
+                        fallback_star: bool = False) -> str:
+        """构造关键字 + 主机过滤表达式（Graylog / Elasticsearch 共用）。
+
+        fallback_star: 无任何过滤条件时是否回退为 "*"（匹配全部）。
+        """
+        from app.integrations.logs.log_helpers import or_expression, split_keywords
+        parts: list[str] = []
+        words = q.keywords if q.keywords is not None else split_keywords(q.keyword)
+        if words:
+            parts.append(or_expression(words))
+        elif q.keyword.strip():
+            parts.append(f"({q.keyword.strip()})")
+        if q.host.strip():
+            parts.append(f'{host_field}:"{q.host.strip()}"')
+        joined = " AND ".join(parts)
+        return joined or ("*" if fallback_star else joined)
+
     @staticmethod
     def normalize(ts: int | float | None, host: str, source: str,
                   level: str, message: str, raw: dict | None = None) -> dict:

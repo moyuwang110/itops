@@ -6,7 +6,7 @@
 - **前端**：Vue 3 + Vite + Element Plus + ECharts
 - **存储**：SQLite 默认零配置，可一键切换 PostgreSQL
 - **部署**：Docker Compose 一键启动
-- **版本**：0.3.0
+- **版本**：0.3.1
 
 ---
 
@@ -70,17 +70,17 @@
 │   │   ├── integrations/    # 外部适配器：zabbix / llm(4家) / logs(3家) / notify(飞书+企微) / vmware / cmdb
 │   │   ├── models/          # SQLAlchemy 模型（alert/report/config/revoked_token/agent/ipam 四张表）
 │   │   ├── schemas/         # Pydantic 请求/响应
-│   │   ├── services/        # 业务逻辑（alert/analysis/llm/log/metric/notify/report/config/prompt_builder/zabbix/ipam/network_tool）
+│   │   ├── services/        # 业务逻辑（alert/alert_sync/alert_noise/analysis/llm/log/metric/notify/report/config/prompt_builder/zabbix/ipam/network_tool/vmware）
 │   │   └── main.py          # 应用入口（含启动回收 processing 任务、清理过期黑名单、Zabbix 告警同步后台循环、IPAM 每日扫描后台循环）
-│   ├── tests/               # pytest 单元测试（61+ 个）
+│   ├── tests/               # pytest 单元测试（150 个）
 │   └── Dockerfile
 ├── frontend/
 │   ├── src/
-│   │   ├── views/           # Login / Dashboard / AlertList / AlertDetail(工作台) / Monitoring / Hosts / Problems / Logs / Reports / Settings / Agents / VMs / CMDB / IPAM / DhcpInfo / AddressScan
+│   │   ├── views/           # Login / Dashboard / AlertList / AlertDetail(工作台) / Monitoring / Hosts / Problems / Logs / Reports / Settings / Agents / VMs / CMDB / IPAM / DhcpInfo
 │   │   ├── layouts/         # MainLayout（折叠侧栏 + 响应式抽屉）
 │   │   ├── stores/          # auth / theme（三态）
-│   │   ├── utils/           # api（axios 拦截器+401 处理+withCredentials）/ format
-│   │   └── components/      # EChart（监听 isDark 重绘）
+│   │   ├── utils/           # api（axios 拦截器+401 处理+withCredentials）/ format（级别映射与时间格式化）
+│   │   └── components/      # EChart（监听 isDark 重绘）/ AlertTable（告警列表与已恢复告警共用表格）
 │   ├── nginx.conf           # SPA + /api 反代（proxy_read_timeout 120s）
 │   └── Dockerfile           # node22 → nginx 多阶段
 ├── .env.example             # 环境变量模板（含默认密钥强校验说明）

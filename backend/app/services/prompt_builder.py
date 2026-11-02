@@ -1,7 +1,6 @@
 """根因分析 Prompt 构建。"""
 from __future__ import annotations
 
-import json
 from datetime import datetime, timezone
 from typing import Any
 
@@ -105,7 +104,3 @@ def repair_messages(error: str, previous: str,
             error=str(error)[:200], previous=previous[:6000]
         )},
     ]
-
-
-def dumps_context(data: Any) -> str:
-    return json.dumps(data, ensure_ascii=False, default=str)

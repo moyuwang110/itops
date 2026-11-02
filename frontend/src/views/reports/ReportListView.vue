@@ -72,7 +72,7 @@ import { useRouter } from 'vue-router'
 import { Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import api from '../../utils/api'
-import { fmtTime, severityTag } from '../../utils/format'
+import { fmtTime, severityTag, SEVERITY_LABELS } from '../../utils/format'
 
 const router = useRouter()
 const rows = ref([])
@@ -83,7 +83,7 @@ const keyword = ref('')
 const severity = ref('')
 const dateRange = ref(null)
 const loading = ref(false)
-const severities = ['灾难', '严重', '一般严重', '警告', '信息', '未分类']
+const severities = SEVERITY_LABELS
 
 async function load(p) {
   if (p) page.value = p
@@ -135,11 +135,3 @@ async function removeReport(row) {
 
 onMounted(() => load(1))
 </script>
-
-<style scoped>
-.pager {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 14px;
-}
-</style>

@@ -143,13 +143,15 @@ for item in items:
 
 ## 四、后续行动项（0.3.1）
 
-| # | 优先级 | 项 | 预计工时 |
-| --- | --- | --- | --- |
-| 1 | P1 | IPAM `_detect_conflicts` 补充"手工登记后 MAC 变更"场景（需给 IPAddress 加 `manual_mac` 字段） | 2h |
-| 2 | P1 | scan_subnet 加 `SELECT FOR UPDATE` 防并发扫描 | 1h |
-| 3 | P2 | 为 IPAM / host_usage_map / alert_vmware 补充 pytest 单元测试 | 4h |
-| 4 | P3 | IPAM 扫描时间提取为 `.env` 变量 | 0.5h |
-| 5 | P3 | IPAMView 单文件拆分为子组件（SubnetPanel / AddressPanel / ChangeLogPanel） | 2h |
+| # | 优先级 | 项 | 预计工时 | 状态 |
+| --- | --- | --- | --- | --- |
+| 1 | P1 | IPAM `_detect_conflicts` 补充"手工登记后 MAC 变更"场景（需给 IPAddress 加 `manual_mac` 字段） | 2h | 待办（0.3.1 未处理，见 code-review-2026-10-29.md 遗留项） |
+| 2 | P1 | scan_subnet 加 `SELECT FOR UPDATE` 防并发扫描 | 1h | 待办（同上） |
+| 3 | P2 | 为 IPAM / host_usage_map / alert_vmware 补充 pytest 单元测试 | 4h | 部分完成：0.3.1 补齐告警同步、vCenter service、日志适配器共 12 个用例；IPAM / host_usage_map 仍待补 |
+| 4 | P3 | IPAM 扫描时间提取为 `.env` 变量 | 0.5h | 待办（同上） |
+| 5 | P3 | IPAMView 单文件拆分为子组件（SubnetPanel / AddressPanel / ChangeLogPanel） | 2h | 待办（同上） |
+
+> 0.3.1 另完成代码重复专项治理（9 类重复消除 + 死代码清理），详见 [code-review-2026-10-29.md](code-review-2026-10-29.md)。
 
 ---
 

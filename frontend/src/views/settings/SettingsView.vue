@@ -357,6 +357,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import api from '../../utils/api'
+import { SEVERITY_LABELS } from '../../utils/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -423,7 +424,7 @@ const sysForm = reactive({
   auto_analysis_rules: [],
 })
 
-const severityOptions = ['未分类', '信息', '警告', '一般严重', '严重', '灾难']
+const severityOptions = SEVERITY_LABELS
 
 function addRule() {
   sysForm.auto_analysis_rules.push({

@@ -321,11 +321,6 @@ onMounted(() => {
   color: var(--el-text-color-secondary);
   margin-top: 2px;
 }
-.card-header-flex {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;

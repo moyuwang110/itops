@@ -59,6 +59,20 @@ body {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+/* 卡片标题栏：左右两端对齐 */
+.card-header-flex {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* 分页器：右对齐 */
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
 /* 滚动条 */
 ::-webkit-scrollbar {
   width: 8px;

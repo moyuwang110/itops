@@ -21,13 +21,6 @@ async def get_agent(db: AsyncSession, agent_id: int, user: str) -> Agent | None:
     return result.scalar_one_or_none()
 
 
-async def get_default_agent(db: AsyncSession, user: str) -> Agent | None:
-    result = await db.execute(
-        select(Agent).where(Agent.user == user, Agent.is_default.is_(True))
-    )
-    return result.scalar_one_or_none()
-
-
 async def create_agent(db: AsyncSession, user: str, payload: dict) -> Agent:
     if payload.get("is_default"):
         # 同用户旧默认降级

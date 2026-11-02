@@ -185,3 +185,52 @@ class TestErrorType:
         assert str(e) == "x"
         assert e.code == "auth_failed"
         assert e.http_status == 502
+
+
+# ---------- 公共 Service（供 /vmware/vms 与 /alerts/{id}/vmware 共用） ----------
+
+class TestVMwareService:
+    @pytest.mark.asyncio
+    async def test_get_client_requires_enabled_config(self, db_session) -> None:
+        """未配置 vCenter 时抛出 not_configured。"""
+        from app.core.exceptions import BizError
+        from app.services import vmware_service
+        with pytest.raises(BizError) as ei:
+            await vmware_service.get_vcenter_client(db_session)
+        assert ei.value.code == "not_configured"
+
+    @pytest.mark.asyncio
+    async def test_list_vms_safe_converts_vcenter_error(self) -> None:
+        """VCenterError 被转换为 BizError。"""
+        from app.core.exceptions import BizError
+        from app.services import vmware_service
+
+        client = AsyncMock()
+        client.list_vms = AsyncMock(
+            side_effect=VCenterError("vCenter 不可达", code="connection_failed")
+        )
+        with pytest.raises(BizError) as ei:
+            await vmware_service.list_vms_safe(client)
+        assert ei.value.code == "connection_failed"
+
+    @pytest.mark.asyncio
+    async def test_list_vms_safe_wraps_unexpected_error(self) -> None:
+        """未预期异常转换为 502 vmware_error。"""
+        from app.core.exceptions import BizError
+        from app.services import vmware_service
+
+        client = AsyncMock()
+        client.list_vms = AsyncMock(side_effect=RuntimeError("boom"))
+        with pytest.raises(BizError) as ei:
+            await vmware_service.list_vms_safe(client)
+        assert ei.value.code == "vmware_error"
+        assert ei.value.http_status == 502
+
+    @pytest.mark.asyncio
+    async def test_list_vms_safe_returns_list(self) -> None:
+        """正常返回虚拟机清单。"""
+        from app.services import vmware_service
+
+        client = AsyncMock()
+        client.list_vms = AsyncMock(return_value=[{"name": "vm-1"}])
+        assert await vmware_service.list_vms_safe(client) == [{"name": "vm-1"}]

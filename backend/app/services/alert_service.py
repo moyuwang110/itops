@@ -11,14 +11,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.timeutil import to_iso, utc_from_ts, utcnow
 from app.models.alert import Alert
-from app.models.constants import ALERT_PROBLEM, ALERT_RESOLVED, ANALYSIS_PENDING
+from app.models.constants import (
+    ALERT_PROBLEM,
+    ALERT_RESOLVED,
+    ANALYSIS_PENDING,
+    SEVERITY_NUM_TO_LABEL,
+    SEVERITY_NUM_TO_LABEL_STR,
+)
 
 logger = logging.getLogger(__name__)
 
-_SEVERITY_MAP = {
-    "0": "未分类", "1": "信息", "2": "警告", "3": "一般严重",
-    "4": "严重", "5": "灾难",
-}
 _RECOVERY_TOKENS = {"ok", "resolved", "recovered", "恢复", "已恢复", "0"}
 
 
@@ -106,7 +108,7 @@ def parse_zabbix_payload(data: dict[str, Any]) -> dict[str, Any]:
     trigger_id = str(_first(data, "trigger_id", "triggerid", default="")).strip()
     severity_raw = str(_first(data, "severity", "trigger_severity",
                               default="")).strip()
-    severity = _SEVERITY_MAP.get(severity_raw, severity_raw)
+    severity = SEVERITY_NUM_TO_LABEL_STR.get(severity_raw, severity_raw)
     detail = str(_first(data, "details", "detail", "description", "text",
                         default="")).strip()
     is_recovery = _is_recovery(data)
@@ -122,6 +124,33 @@ def parse_zabbix_payload(data: dict[str, Any]) -> dict[str, Any]:
         "is_recovery": is_recovery,
         "occurred_at": _parse_time(data) or utcnow(),
         "detail_text": detail,
+    }
+
+
+def problem_to_parsed(p: dict[str, Any], host_ip: str = "") -> dict[str, Any]:
+    """把 Zabbix problem.get 返回项转换为与 parse_zabbix_payload 同构的 parsed 字典。
+
+    供后台定时同步路径复用，与 Webhook 路径共用同一套入库与降噪逻辑。
+    注意：problem.get 的 clock 单位为秒（与 Webhook 载荷的毫秒不同）。
+    """
+    sev = str(p.get("severity") or "")
+    severity = SEVERITY_NUM_TO_LABEL.get(int(sev), sev) if sev.isdigit() else sev
+    hosts = p.get("hosts") or []
+    host = hosts[0].get("host") if hosts else ""
+    host_id = hosts[0].get("host_id") if hosts else ""
+    clock = p.get("clock")
+    occurred_at = utc_from_ts(int(clock)) if clock else utcnow()
+    return {
+        "event_id": str(p.get("event_id") or p.get("objectid") or ""),
+        "host": host or "",
+        "host_id": str(host_id or ""),
+        "host_ip": host_ip or "",
+        "title": p.get("name") or "",
+        "trigger_id": str(p.get("objectid") or ""),
+        "severity": severity,
+        "is_recovery": False,
+        "occurred_at": occurred_at,
+        "detail_text": p.get("detail_text") or "",
     }
 
 
@@ -328,6 +357,19 @@ async def acknowledge_alert(db: AsyncSession, key: str) -> Alert:
     if alert is None:
         raise KeyError(key)
     alert.acknowledged = True
+    await db.commit()
+    await db.refresh(alert)
+    return alert
+
+
+async def resolve_alert(db: AsyncSession, key: str) -> Alert:
+    """手动关闭一条告警：状态置为 resolved 并记录恢复时间。"""
+    alert = await find_alert(db, key)
+    if alert is None:
+        raise KeyError(key)
+    if alert.status != "resolved":
+        alert.status = "resolved"
+        alert.recovered_at = utcnow()
     await db.commit()
     await db.refresh(alert)
     return alert

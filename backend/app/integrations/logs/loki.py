@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 
 from app.integrations.logs.base import LogPlatformClient, LogQuery
+from app.integrations.logs.log_helpers import guess_level
 
 
 class LokiClient(LogPlatformClient):
@@ -85,11 +86,3 @@ class LokiClient(LogPlatformClient):
                 ))
         rows.sort(key=lambda r: r["ts"])
         return self._filter_rows(rows, q)
-
-
-def guess_level(line: str) -> str:
-    low = line.lower()
-    for lv in ("fatal", "error", "warn", "info", "debug", "trace"):
-        if lv in low:
-            return "warning" if lv == "warn" else lv
-    return ""

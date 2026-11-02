@@ -1,7 +1,6 @@
 """集成配置与系统设置 Schema。"""
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
@@ -39,22 +38,6 @@ class ConfigUpsert(BaseModel):
         if v not in allowed:
             raise ValueError(f"非法供应商: {v}")
         return v
-
-
-class ConfigOut(BaseModel):
-    id: int
-    type: str
-    provider: str
-    name: str
-    settings: dict[str, Any]
-    enabled: bool
-    is_default: bool
-    priority: int
-    last_test_at: datetime | None = None
-    last_test_ok: bool | None = None
-    last_test_message: str | None = None
-
-    model_config = {"from_attributes": True}
 
 
 class TestResult(BaseModel):

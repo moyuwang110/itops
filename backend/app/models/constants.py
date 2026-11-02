@@ -41,6 +41,15 @@ CMDB_PROVIDERS = {ONEOPS_PROVIDER}
 ALERT_PROBLEM = "problem"
 ALERT_RESOLVED = "resolved"
 
+# 告警级别（Zabbix severity 数字 ↔ 中文标签）
+SEVERITY_NUM_TO_LABEL = {
+    0: "未分类", 1: "信息", 2: "警告", 3: "一般严重", 4: "严重", 5: "灾难",
+}
+SEVERITY_LABEL_TO_NUM = {v: k for k, v in SEVERITY_NUM_TO_LABEL.items()}
+SEVERITY_RANK = {label: num for num, label in SEVERITY_NUM_TO_LABEL.items()}
+# 字符串数字键版本（webhook 载荷中的 severity 为字符串）
+SEVERITY_NUM_TO_LABEL_STR = {str(k): v for k, v in SEVERITY_NUM_TO_LABEL.items()}
+
 # 分析状态
 ANALYSIS_PENDING = "pending"
 ANALYSIS_PROCESSING = "processing"

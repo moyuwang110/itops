@@ -40,16 +40,7 @@ class GraylogClient(LogPlatformClient):
         }
 
     def _build_query(self, q: LogQuery) -> str:
-        from app.integrations.logs.log_helpers import or_expression, split_keywords
-        parts: list[str] = []
-        words = q.keywords if q.keywords is not None else split_keywords(q.keyword)
-        if words:
-            parts.append(or_expression(words))
-        elif q.keyword.strip():
-            parts.append(f"({q.keyword.strip()})")
-        if q.host.strip():
-            parts.append(f'{self.host_field}:"{q.host.strip()}"')
-        return " AND ".join(parts) or "*"
+        return self._build_kv_query(q, self.host_field, fallback_star=True)
 
     async def query(self, q: LogQuery) -> list[dict]:
         frm = datetime.fromtimestamp(q.start_ts, tz=timezone.utc).strftime(

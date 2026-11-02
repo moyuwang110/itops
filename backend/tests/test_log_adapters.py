@@ -148,3 +148,16 @@ def test_split_keywords_or_semantics():
         "oom", "timeout", "panic", "崩溃", "error"
     ]
     assert split_keywords("  ") == []
+
+
+def test_guess_level_shared_by_all_adapters():
+    """级别识别为跨平台共享实现：panic 归一化为 fatal。"""
+    from app.integrations.logs import loki
+    from app.integrations.logs.log_helpers import guess_level
+    # Loki 适配器直接复用共享实现（不再自带副本）
+    assert loki.guess_level is guess_level
+    assert guess_level("panic: runtime error") == "fatal"
+    assert guess_level("FATAL something") == "fatal"
+    assert guess_level("ERROR failed") == "error"
+    assert guess_level("warn low disk") == "warning"
+    assert guess_level("plain message") == ""

@@ -156,7 +156,7 @@ function statusTagType(s) {
 }
 
 function handleSearch() {
-  // 前端过滤，无需重新请求
+  // 过滤条件由 filtered computed 自动响应，此处仅作为按钮/回车的占位处理器
 }
 
 function onHeaderDragend(newWidth, oldWidth, column) {
@@ -235,15 +235,6 @@ onBeforeUnmount(destroySortable)
 </script>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.flex-grow {
-  flex: 1;
-}
 .col-hint {
   font-size: 12px;
 }

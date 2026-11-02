@@ -68,7 +68,7 @@
                   <div v-if="currentSubnet">
                     <el-button size="small" :icon="Refresh" :loading="scanningId === currentSubnet.id"
                                @click="scanSubnet(currentSubnet)">立即扫描</el-button>
-                    <el-button size="small" type="primary" :icon="Plus" @click="openAssignDialog">手工登记</el-button>
+                    <el-button size="small" type="primary" :icon="Plus" @click="openAssignDialog(null)">手工登记</el-button>
                   </div>
                 </div>
               </template>
@@ -92,53 +92,44 @@
                   <el-checkbox v-model="onlyConflict" @change="loadAddresses">仅看冲突</el-checkbox>
                   <el-button :icon="Search" @click="loadAddresses">查询</el-button>
                   <span class="flex-grow" />
-                  <span class="text-muted">最近扫描：{{ currentSubnet.last_scan_at ? formatTime(currentSubnet.last_scan_at) : '从未扫描' }}</span>
+                  <span class="text-muted">最近扫描：{{ currentSubnet.last_scan_at ? fmtTime(currentSubnet.last_scan_at) : '从未扫描' }}</span>
                 </div>
 
-                <el-table :data="addresses" v-loading="addrLoading" stripe border size="small"
-                          style="width: 100%; margin-top: 10px"
-                          :row-class-name="addrRowClass">
-                  <el-table-column prop="ip" label="IP 地址" width="130">
-                    <template #default="{ row }">
-                      <span class="mono" :class="{ 'text-danger': row.conflict }">{{ row.ip }}</span>
+                <div class="ip-legend">
+                  <span v-for="(label, key) in statusLabels" :key="key" class="legend-item">
+                    <i :class="['legend-dot', `legend-${key}`]" />{{ label }}
+                  </span>
+                  <span class="legend-item"><i class="legend-dot legend-manual" />手工登记</span>
+                  <span class="flex-grow" />
+                  <span class="text-muted">{{ addrHint }}</span>
+                </div>
+
+                <div v-loading="addrLoading" class="ip-grid">
+                  <el-tooltip v-for="row in addresses" :key="row.id"
+                              placement="top" :show-after="120" effect="dark">
+                    <template #content>
+                      <div class="ip-tip">
+                        <div class="ip-tip-title">{{ row.ip }}</div>
+                        <div>状态：{{ statusLabels[row.status] || row.status }}</div>
+                        <div>来源：{{ row.source === 'manual' ? '手工登记' : '自动扫描' }}</div>
+                        <div v-if="row.mac">MAC：{{ row.mac }}</div>
+                        <div v-if="row.hostname">主机名：{{ row.hostname }}</div>
+                        <div v-if="row.assigned_to">责任人：{{ row.assigned_to }}</div>
+                        <div v-if="row.purpose">用途：{{ row.purpose }}</div>
+                        <div v-if="row.last_seen_at">最近在线：{{ fmtTime(row.last_seen_at) }}</div>
+                        <div v-if="row.conflict" class="ip-tip-danger">冲突：{{ row.conflict_reason }}</div>
+                        <div class="ip-tip-actions">点击{{ row.assigned_to || row.source === 'manual' ? '查看 / 释放' : '登记' }}</div>
+                      </div>
                     </template>
-                  </el-table-column>
-                  <el-table-column label="状态" width="92">
-                    <template #default="{ row }">
-                      <el-tag :type="statusTag(row.status)" size="small">{{ statusLabels[row.status] || row.status }}</el-tag>
-                    </template>
-                  </el-table-column>
-                  <el-table-column prop="mac" label="MAC 地址" width="150">
-                    <template #default="{ row }"><span class="mono">{{ row.mac || '-' }}</span></template>
-                  </el-table-column>
-                  <el-table-column prop="hostname" label="主机名" min-width="140" show-overflow-tooltip />
-                  <el-table-column prop="assigned_to" label="责任人" width="110" show-overflow-tooltip />
-                  <el-table-column prop="purpose" label="用途" min-width="120" show-overflow-tooltip />
-                  <el-table-column label="来源" width="86">
-                    <template #default="{ row }">
-                      <el-tag size="small" effect="plain" :type="row.source === 'manual' ? 'warning' : 'info'">
-                        {{ row.source === 'manual' ? '手工' : '扫描' }}
-                      </el-tag>
-                    </template>
-                  </el-table-column>
-                  <el-table-column label="最近在线" width="150">
-                    <template #default="{ row }">{{ row.last_seen_at ? formatTime(row.last_seen_at) : '-' }}</template>
-                  </el-table-column>
-                  <el-table-column label="冲突说明" min-width="180" show-overflow-tooltip>
-                    <template #default="{ row }">
-                      <span v-if="row.conflict" class="text-danger">{{ row.conflict_reason }}</span>
-                      <span v-else class="text-muted">-</span>
-                    </template>
-                  </el-table-column>
-                  <el-table-column label="操作" width="90" fixed="right">
-                    <template #default="{ row }">
-                      <el-button link type="primary" size="small" @click="openAssignDialog(row)">登记</el-button>
-                      <el-button v-if="row.assigned_to || row.source === 'manual'" link type="danger" size="small"
-                                 @click="releaseIp(row)">释放</el-button>
-                    </template>
-                  </el-table-column>
-                  <template #empty><el-empty description="暂无地址记录，可点击「立即扫描」发现地址" :image-size="60" /></template>
-                </el-table>
+                    <div :class="['ip-cell', `ip-${row.status}`, { 'ip-has-manual': row.source === 'manual' }]"
+                         @click="openAssignDialog(row)">
+                      <span class="ip-cell-num">{{ ipLast(row.ip) }}</span>
+                    </div>
+                  </el-tooltip>
+                  <el-empty v-if="!addrLoading && !addresses.length"
+                            description="暂无地址记录，可点击「立即扫描」发现地址" :image-size="60"
+                            style="grid-column: 1 / -1" />
+                </div>
 
                 <div class="pager">
                   <el-pagination
@@ -171,7 +162,7 @@
             <el-table-column prop="remark" label="备注" min-width="220" show-overflow-tooltip />
             <el-table-column prop="subnet_count" label="关联网段" width="100" align="center" />
             <el-table-column prop="created_at" label="创建时间" width="170">
-              <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
+              <template #default="{ row }">{{ fmtTime(row.created_at) }}</template>
             </el-table-column>
             <el-table-column label="操作" width="120" fixed="right">
               <template #default="{ row }">
@@ -200,7 +191,7 @@
           </template>
           <el-table :data="logs" v-loading="logLoading" stripe border size="small">
             <el-table-column label="时间" width="170">
-              <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
+              <template #default="{ row }">{{ fmtTime(row.created_at) }}</template>
             </el-table-column>
             <el-table-column prop="ip" label="IP 地址" width="130">
               <template #default="{ row }"><span class="mono">{{ row.ip }}</span></template>
@@ -305,6 +296,9 @@
       </el-form>
       <template #footer>
         <el-button @click="assignDialog = false">取消</el-button>
+        <el-button v-if="assignTarget && (assignTarget.assigned_to || assignTarget.source === 'manual')"
+                   type="danger" plain :loading="releasingId === assignTarget.id"
+                   @click="releaseCurrent">释放登记</el-button>
         <el-button type="primary" :loading="savingAssign" @click="saveAssign">确定</el-button>
       </template>
     </el-dialog>
@@ -316,6 +310,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../../utils/api'
+import { fmtTime } from '../../utils/format'
 
 const activeTab = ref('subnets')
 
@@ -332,7 +327,7 @@ const addrStatus = ref('')
 const addrKeyword = ref('')
 const onlyConflict = ref(false)
 const addrPage = ref(1)
-const addrPageSize = ref(50)
+const addrPageSize = ref(256)
 const addrTotal = ref(0)
 
 const conflicts = ref([])
@@ -374,23 +369,22 @@ const vlanForm = reactive({ id: null, vlan_id: null, name: '', remark: '' })
 
 const assignDialog = ref(false)
 const savingAssign = ref(false)
+const assignTarget = ref(null)
+const releasingId = ref(null)
 const assignForm = reactive({ subnet_id: null, ip: '', assigned_to: '', purpose: '', hostname: '', mac: '', remark: '' })
 
-function statusTag(s) {
-  return { used: 'success', free: 'info', unknown: 'warning', conflict: 'danger', reserved: 'warning' }[s] || 'info'
-}
 function actionTag(a) {
   return { assign: 'primary', release: 'warning', scan_new: 'success', scan_update: 'info', status_change: 'warning', conflict: 'danger' }[a] || 'info'
 }
-function formatTime(v) {
-  if (!v) return '-'
-  const d = new Date(v)
-  if (Number.isNaN(d.getTime())) return v
-  return d.toLocaleString('zh-CN', { hour12: false })
-}
-function addrRowClass({ row }) {
-  return row.conflict ? 'conflict-row' : ''
-}
+
+// 方块格只显示 IP 最后一段，完整地址见悬停提示
+const ipLast = (ip) => (ip || '').split('.').pop()
+
+const addrHint = computed(() => {
+  if (!addrTotal.value) return ''
+  const total = currentSubnet.value?.total ?? '-'
+  return `显示 ${addresses.value.length} / ${addrTotal.value} 条，网段共 ${total} 个地址`
+})
 
 async function loadSubnets(keepSelection = true) {
   subnetLoading.value = true
@@ -587,6 +581,7 @@ async function removeVlan(row) {
 
 function openAssignDialog(row) {
   if (!currentSubnet.value) return
+  assignTarget.value = row || null
   Object.assign(assignForm, {
     subnet_id: currentSubnet.value.id,
     ip: row?.ip || '',
@@ -606,6 +601,7 @@ async function saveAssign() {
     await api.post('/ipam/addresses/assign', { ...assignForm })
     ElMessage.success('登记成功')
     assignDialog.value = false
+    assignTarget.value = null
     await loadAddresses()
     await loadSubnets()
     await loadConflicts()
@@ -620,15 +616,24 @@ async function releaseIp(row) {
   try {
     await ElMessageBox.confirm(`确认释放 ${row.ip} 的手工登记？`, '释放确认', { type: 'warning' })
   } catch { return }
+  releasingId.value = row.id
   try {
     await api.post(`/ipam/addresses/${row.id}/release`)
     ElMessage.success('已释放')
+    assignDialog.value = false
     await loadAddresses()
     await loadSubnets()
     await loadConflicts()
   } catch (e) {
     ElMessage.error(e.response?.data?.message || '释放失败')
+  } finally {
+    releasingId.value = null
   }
+}
+
+async function releaseCurrent() {
+  if (!assignTarget.value) return
+  await releaseIp(assignTarget.value)
 }
 
 // ---------- 冲突 ----------
@@ -671,11 +676,6 @@ onMounted(async () => {
 }
 .conflict-tag {
   cursor: pointer;
-}
-.card-header-flex {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
 .subnet-list {
   max-height: 640px;
@@ -723,29 +723,125 @@ onMounted(async () => {
   display: flex;
   gap: 4px;
 }
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.flex-grow {
-  flex: 1;
-}
 .stat-row {
   margin-bottom: 4px;
 }
-.pager {
-  margin-top: 12px;
+
+/* ---------- 地址方块格 ---------- */
+.ip-legend {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 12px 0 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
-:deep(.conflict-row) {
-  --el-table-tr-bg-color: rgba(245, 108, 108, 0.08);
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
-:deep(.conflict-row td) {
-  background: rgba(245, 108, 108, 0.08) !important;
+.legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
 }
+.legend-used { background: var(--el-color-success); }
+.legend-free { background: var(--el-fill-color-dark); }
+.legend-unknown { background: var(--el-color-warning); }
+.legend-conflict { background: var(--el-color-danger); }
+.legend-reserved { background: var(--el-color-primary); }
+.legend-manual { background: var(--el-color-primary); box-shadow: 0 0 0 2px var(--el-color-primary-light-7); }
+
+.ip-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 44px);
+  gap: 4px;
+  min-height: 80px;
+  margin-top: 4px;
+}
+.ip-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 36px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  line-height: 1;
+  user-select: none;
+}
+.ip-cell:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+.ip-cell-num {
+  font-size: 12px;
+  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* 已使用：绿 */
+.ip-used {
+  background: var(--el-color-success-light-9);
+  border-color: var(--el-color-success-light-5);
+  color: var(--el-color-success-dark-2);
+}
+/* 空闲：灰 */
+.ip-free {
+  background: var(--el-fill-color-light);
+  border-color: var(--el-border-color-lighter);
+  color: var(--el-text-color-secondary);
+}
+/* 未知：黄 */
+.ip-unknown {
+  background: var(--el-color-warning-light-9);
+  border-color: var(--el-color-warning-light-5);
+  color: var(--el-color-warning-dark-2);
+}
+/* 冲突：红（最高优先级，覆盖手工边框） */
+.ip-conflict {
+  background: var(--el-color-danger-light-9);
+  border-color: var(--el-color-danger);
+  color: var(--el-color-danger-dark-2);
+  box-shadow: inset 0 0 0 1px var(--el-color-danger-light-3);
+}
+/* 已登记：蓝 */
+.ip-reserved {
+  background: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary-light-5);
+  color: var(--el-color-primary-dark-2);
+}
+/* 手工登记：左侧蓝色竖条标记 */
+.ip-has-manual:not(.ip-conflict) {
+  box-shadow: inset 2px 0 0 var(--el-color-primary);
+}
+
+.ip-tip {
+  font-size: 12px;
+  line-height: 1.7;
+  max-width: 260px;
+}
+.ip-tip-title {
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.ip-tip-danger {
+  color: var(--el-color-danger-light-3);
+}
+.ip-tip-actions {
+  margin-top: 4px;
+  opacity: 0.7;
+  font-size: 11px;
+}
+
 @media (max-width: 768px) {
   .subnet-list { max-height: none; }
 }
