@@ -95,3 +95,68 @@ async def test_rpc_error_raises_integration_error(client_zx, monkeypatch):
     monkeypatch.setattr(httpx, "AsyncClient", _FakeHTTP)
     with pytest.raises(IntegrationError):
         await client_zx._rpc("host.get", {}, auth="tok", retry_login=False)
+
+
+async def test_auth_uses_bearer_header(client_zx, monkeypatch):
+    """7.0+ 移除请求体 auth，token 必须走 Authorization 头。"""
+    from app.integrations.zabbix import client as zx_mod
+
+    captured = {}
+
+    class _Resp:
+        status_code = 200
+        text = "{}"
+
+        def json(self):
+            return {"result": []}
+
+    class _HTTP:
+        async def post(self, url, json=None, headers=None, timeout=None):
+            captured["payload"] = json
+            captured["headers"] = headers
+            return _Resp()
+
+    monkeypatch.setattr(zx_mod, "_get_http_client", lambda _v: _HTTP())
+    await client_zx._rpc("host.get", {}, auth="tok123", retry_login=False)
+
+    assert "auth" not in captured["payload"]
+    assert captured["headers"]["Authorization"] == "Bearer tok123"
+
+
+async def test_auth_mode_follows_version(client_zx, monkeypatch):
+    """6.x 走请求体 auth，7.0+ 走 Bearer 头。"""
+    async def _v6():
+        return "6.0.11"
+
+    async def _v8():
+        return "8.0.0"
+
+    monkeypatch.setattr(client_zx, "_api_version", _v6)
+    await client_zx._detect_auth_mode()
+    assert client_zx._auth_in_body is True
+
+    monkeypatch.setattr(client_zx, "_api_version", _v8)
+    client_zx._mode_detected = False
+    await client_zx._detect_auth_mode()
+    assert client_zx._auth_in_body is False
+
+
+def test_host_available_legacy_field():
+    """6.x：host.available 直接可用。"""
+    row = {"available": "2", "interfaces": [{"type": "1", "available": "1"}]}
+    assert ZabbixClient._host_available(row) == "2"
+
+
+def test_host_available_from_interface():
+    """7.0+/8.0：host.available 已移除，改读 Agent 接口可用性。"""
+    row = {"interfaces": [
+        {"type": "2", "available": "0", "error": ""},
+        {"type": "1", "available": "1", "error": ""},
+    ]}
+    assert ZabbixClient._host_available(row) == "1"
+    assert ZabbixClient._host_error(row) == ""
+
+
+def test_host_available_falls_back_to_active():
+    row = {"active_available": "1", "interfaces": []}
+    assert ZabbixClient._host_available(row) == "1"

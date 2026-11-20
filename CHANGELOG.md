@@ -4,6 +4,16 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.3.2] - 2026-11-18
+
+### 修复
+
+- **Zabbix 8.0 兼容（`unexpected parameter "auth"`）**：Zabbix 7.0 起移除了 JSON-RPC 请求体中的 `auth` 字段，认证改为 `Authorization: Bearer <token>` HTTP 头。此前客户端把 token 放在请求体 `auth`，升级到 8.0 后所有请求被拒（`Invalid parameter "/": unexpected parameter "auth"`）。
+  - 现改为按版本自适应：首次调用时通过免认证的 `apiinfo.version` 探测版本（按 `base_url` 模块级缓存），7.0+ 走 Bearer 头，6.x 继续走请求体 `auth`；
+  - 补充安全网：若对端仍报 `unexpected parameter "auth"`，自动切回 Bearer 头重试一次；
+  - 连通性测试结果增加版本号，便于确认对端版本（如「连接成功，Zabbix 8.0.0，可访问主机 1 台」）；
+  - API Token 读取时去除首尾空白，避免粘贴带入换行导致 401。
+
 ## [0.3.1] - 2026-10-29
 
 本轮为代码重复专项治理：消除前后端重复实现、清理死代码，并修复一处功能缺陷（定时同步路径绕过告警降噪）。

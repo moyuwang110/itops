@@ -6,7 +6,7 @@
 - **前端**：Vue 3 + Vite + Element Plus + ECharts
 - **存储**：SQLite 默认零配置，可一键切换 PostgreSQL
 - **部署**：Docker Compose 一键启动
-- **版本**：0.3.1
+- **版本**：0.3.2
 
 ---
 
@@ -41,7 +41,7 @@
 | 鉴权 | python-jose（JWT）+ httpOnly Cookie |
 | 加密 | cryptography（Fernet） |
 | HTTP 客户端 | httpx（共享连接池，按 verify_ssl 分组） |
-| Zabbix 适配器 | 原生 JSON-RPC |
+| Zabbix 适配器 | 原生 JSON-RPC（兼容 6.0 / 7.0 / 8.0，7.0+ 自动改用 Bearer 头认证） |
 | VMware 适配器 | pyvmomi |
 | 测试 | pytest + pytest-asyncio + anyio |
 

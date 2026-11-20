@@ -1,4 +1,13 @@
-"""Zabbix JSON-RPC 客户端（兼容 6.0 / 7.0）。"""
+"""Zabbix JSON-RPC 客户端（兼容 6.0 / 7.0 / 8.0）。
+
+认证方式随版本变化：
+- 6.0：token/session 放在请求体 ``auth`` 字段
+- 6.4+：同时支持 ``Authorization: Bearer <token>`` 头
+- 7.0+：**移除** ``auth`` 字段，传了会报 ``unexpected parameter "auth"``
+
+因此默认走 Bearer 头；若对端是 6.0 这类老版本（Bearer 不被识别），
+收到鉴权错误后自动降级为请求体 ``auth`` 方式重试一次。
+"""
 from __future__ import annotations
 
 import itertools
@@ -18,6 +27,17 @@ _AVAILABLE_LABEL = {"0": "未知", "1": "可用", "2": "不可用"}
 # 共享 httpx 客户端池：按 verify_ssl 分组复用，避免每次 RPC 重新建连/TLS 握手。
 # httpx 不支持 per-request verify，因此按配置分组维护客户端。
 _shared_clients: dict[bool, httpx.AsyncClient] = {}
+
+# 版本缓存：{base_url: version}。客户端每次请求都会新建实例，
+# 用模块级缓存避免每次都探测 apiinfo.version。
+_VERSION_CACHE: dict[str, str] = {}
+
+
+def _major_version(version: str) -> int:
+    try:
+        return int(str(version).split(".")[0])
+    except (ValueError, IndexError):
+        return 0
 
 
 def _get_http_client(verify_ssl: bool) -> httpx.AsyncClient:
@@ -48,7 +68,10 @@ class ZabbixClient:
         self.password = conf.get("password", "")
         self.api_token = conf.get("api_token", "")
         self.verify_ssl = bool(conf.get("verify_ssl", True))
-        self._token: str | None = self.api_token or None
+        self._token: str | None = (self.api_token or "").strip() or None
+        # False = 用 Authorization: Bearer 头（7.0+）；True = 用请求体 auth（6.0）
+        self._auth_in_body = False
+        self._mode_detected = False
         self._ids = itertools.count(1)
 
     # ---------- 底层 ----------
@@ -61,9 +84,12 @@ class ZabbixClient:
             "params": params or {},
             "id": next(self._ids),
         }
-        if auth:
-            payload["auth"] = auth
         headers = {"Content-Type": "application/json-rpc"}
+        if auth:
+            if self._auth_in_body:
+                payload["auth"] = auth
+            else:
+                headers["Authorization"] = f"Bearer {auth}"
         http = _get_http_client(self.verify_ssl)
         try:
             resp = await http.post(
@@ -87,21 +113,53 @@ class ZabbixClient:
         if "error" in data:
             err = data["error"]
             msg = f"{err.get('message', '')}: {err.get('data', '')}"
-            # token 过期时尝试重新登录一次
+            lowered = msg.lower()
+            # 安全网：对端拒绝请求体 auth（7.0+）时切回 Bearer 头重试一次
+            if (auth and self._auth_in_body
+                    and "unexpected parameter" in lowered and "auth" in lowered):
+                self._auth_in_body = False
+                return await self._rpc(method, params, auth=auth,
+                                       retry_login=retry_login)
+            # token 过期时尝试重新登录一次（账号密码模式）
             if (retry_login and not self.api_token and auth
-                    and ("re-login" in msg or "session" in msg.lower()
-                         or "not authorized" in msg.lower())):
+                    and ("re-login" in msg or "session" in lowered
+                         or "not authorized" in lowered
+                         or "not authorised" in lowered)):
                 self._token = None
                 return await self._rpc(method, params, auth=await self._login(),
                                        retry_login=False)
             raise IntegrationError("zabbix", f"Zabbix API 错误: {msg}")
         return data.get("result")
 
+    async def _api_version(self) -> str:
+        """查询 Zabbix 版本（无需认证），结果按 base_url 缓存。"""
+        cached = _VERSION_CACHE.get(self.base_url)
+        if cached:
+            return cached
+        result = await self._rpc("apiinfo.version", {})
+        version = str(result or "")
+        if version:
+            _VERSION_CACHE[self.base_url] = version
+        return version
+
+    async def _detect_auth_mode(self) -> None:
+        """按版本选择认证方式：7.0+ 只能用 Bearer 头，6.x 用请求体 auth。"""
+        self._mode_detected = True
+        try:
+            version = await self._api_version()
+        except IntegrationError:
+            return
+        major = _major_version(version)
+        # 版本探测失败时按新版处理（Bearer 头更通用）
+        self._auth_in_body = 0 < major < 7
+
     async def _login(self) -> str:
+        if not self._mode_detected:
+            await self._detect_auth_mode()
         if self._token:
             return self._token
         if self.api_token:
-            self._token = self.api_token
+            self._token = self.api_token.strip()
             return self._token
         if not (self.username and self.password):
             raise IntegrationError("zabbix", "需配置 API Token 或用户名/密码")
@@ -122,7 +180,9 @@ class ZabbixClient:
     async def test_connection(self) -> tuple[bool, str]:
         try:
             hosts = await self.search_hosts(limit=1)
-            return True, f"连接成功，可访问主机 {len(hosts)} 台（采样正常）"
+            version = _VERSION_CACHE.get(self.base_url, "")
+            prefix = f"Zabbix {version}，" if version else ""
+            return True, f"连接成功，{prefix}可访问主机 {len(hosts)} 台（采样正常）"
         except IntegrationError as exc:
             return False, exc.message
 
@@ -182,7 +242,7 @@ class ZabbixClient:
         params: dict[str, Any] = {
             "output": ["hostid", "host", "name", "status", "available",
                        "active_available", "error", "description"],
-            "selectInterfaces": ["ip", "dns", "useip", "type", "port"],
+            "selectInterfaces": ["ip", "dns", "useip", "type", "port", "available", "error"],
             "selectHostGroups": ["groupid", "name"],
             "sortfield": "host",
             "limit": limit,
@@ -195,7 +255,7 @@ class ZabbixClient:
         for row in rows or []:
             base = self._norm_host(row)
             groups = [g.get("name") or "" for g in (row.get("hostgroups") or [])]
-            available = str(row.get("available", "0"))
+            available = self._host_available(row)
             out.append({
                 **base,
                 "status": str(row.get("status", "0")),
@@ -203,11 +263,36 @@ class ZabbixClient:
                 "available": available,
                 "available_label": _AVAILABLE_LABEL.get(available, "未知"),
                 "active_available": str(row.get("active_available", "0")),
-                "error": row.get("error") or "",
+                "error": self._host_error(row),
                 "description": row.get("description") or "",
                 "hostgroups": [g for g in groups if g],
             })
         return out
+
+    @staticmethod
+    def _host_available(row: dict[str, Any]) -> str:
+        """可用性取值：6.x 用 host.available，7.0+ 该字段移除，改读接口级 available。"""
+        raw = row.get("available")
+        if raw not in (None, ""):
+            return str(raw)
+        interfaces = row.get("interfaces") or []
+        # 优先 Agent 接口（type=1），其次任意接口
+        for itf in interfaces:
+            if str(itf.get("type")) == "1" and itf.get("available") not in (None, ""):
+                return str(itf["available"])
+        for itf in interfaces:
+            if itf.get("available") not in (None, ""):
+                return str(itf["available"])
+        return str(row.get("active_available") or "0")
+
+    @staticmethod
+    def _host_error(row: dict[str, Any]) -> str:
+        if row.get("error"):
+            return str(row["error"])
+        for itf in row.get("interfaces") or []:
+            if itf.get("error"):
+                return str(itf["error"])
+        return ""
 
     async def host_usage_map(self) -> dict[str, dict[str, float | None]]:
         """批量汇总每台主机的 CPU / 内存 / 磁盘使用率（百分数）。
