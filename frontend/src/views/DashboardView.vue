@@ -45,7 +45,7 @@
         </el-table-column>
         <el-table-column label="操作" width="110" fixed="right">
           <template #default="{ row }">
-            <el-link type="primary" @click="$router.push(`/alerts/${row.id}`)">工作台</el-link>
+            <el-link type="primary" @click="$router.push(`/alerts/${row.event_id}`)">工作台</el-link>
             <el-link v-if="row.status !== 'resolved'" type="danger" style="margin-left: 8px"
                      :disabled="resolvingId === row.id" @click="closeAlert(row)">关闭</el-link>
           </template>
@@ -99,6 +99,39 @@
     </el-row>
 
     <el-card shadow="never" style="margin-top: 14px">
+      <template #header>
+        <div class="card-header-flex">
+          <span>资产中心概览</span>
+          <el-link type="primary" @click="$router.push('/assets')">进入资产中心</el-link>
+        </div>
+      </template>
+      <el-row :gutter="14">
+        <el-col :xs="12" :sm="8">
+          <div class="asset-summary" @click="$router.push('/assets')">
+            <div class="asset-summary-value">{{ summary.assets?.total ?? 0 }}</div>
+            <div class="asset-summary-label">资产总数</div>
+          </div>
+        </el-col>
+        <el-col :xs="12" :sm="8">
+          <div class="asset-summary" @click="$router.push('/assets?status=missing')">
+            <div class="asset-summary-value" :class="{ danger: summary.assets?.missing }">
+              {{ summary.assets?.missing ?? 0 }}
+            </div>
+            <div class="asset-summary-label">失联资产</div>
+          </div>
+        </el-col>
+        <el-col :xs="12" :sm="8">
+          <div class="asset-summary" @click="$router.push('/assets/topology')">
+            <div class="asset-summary-value" :class="{ warning: summary.assets?.inferred_relations }">
+              {{ summary.assets?.inferred_relations ?? 0 }}
+            </div>
+            <div class="asset-summary-label">待确认关系</div>
+          </div>
+        </el-col>
+      </el-row>
+    </el-card>
+
+    <el-card shadow="never" style="margin-top: 14px">
       <template #header>集成运行状态</template>
       <el-row :gutter="14">
         <el-col :xs="24" :sm="12" :md="6" v-for="g in groupedIntegrations" :key="g.type">
@@ -145,6 +178,7 @@ const summary = reactive({
   report_total: 0,
   integrations: [],
   alert_trend: [],
+  assets: { total: 0, missing: 0, inferred_relations: 0 },
 })
 const hostUsage = reactive({
   available: true,
@@ -387,6 +421,32 @@ onMounted(() => {
 }
 .integration-group {
   margin-bottom: 12px;
+}
+.asset-summary {
+  text-align: center;
+  padding: 10px 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.asset-summary:hover {
+  background: var(--el-fill-color-light);
+}
+.asset-summary-value {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.asset-summary-value.danger {
+  color: var(--el-color-danger);
+}
+.asset-summary-value.warning {
+  color: var(--el-color-warning);
+}
+.asset-summary-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-top: 4px;
 }
 .group-title {
   font-size: 12px;

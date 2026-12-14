@@ -38,7 +38,7 @@ class WeComChannel(NotifyChannel):
         payload = {
             "msgtype": "markdown",
             "markdown": {
-                "content": "### ITOPS 通知测试\n> 连接成功，企业微信机器人配置正确。",
+                "content": "### MYOPS 通知测试\n> 连接成功，企业微信机器人配置正确。",
             },
         }
         await self._post(payload)

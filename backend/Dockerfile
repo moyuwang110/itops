@@ -18,6 +18,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # 应用代码
 COPY app ./app
+# 运维脚本（数据导入、日志回填等）
+COPY scripts ./scripts
 
 # 非 root 运行 + SQLite 数据目录
 RUN mkdir -p /app/data \

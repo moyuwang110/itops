@@ -6,7 +6,7 @@ import pytest
 from app.core.database import AsyncSessionLocal
 from app.integrations.llm import LLMChain, LLMResponse
 from app.integrations.zabbix.client import ZabbixClient
-from app.integrations.logs.loki import LokiClient
+from app.integrations.logs.openobserve import OpenObserveClient
 from app.models.alert import Alert
 from app.models.constants import ANALYSIS_FAILED, ANALYSIS_SUCCESS
 from app.models.report import Report
@@ -20,7 +20,7 @@ GOOD_RESULT = """```json
   ],
   "evidence": [
     {"type": "metric", "ref": "CPU 使用率", "summary": "峰值 98% @10:02，窗口变化 +85%"},
-    {"type": "log", "ref": "10:02 nginx(loki)", "summary": "upstream timeout 反复出现"}
+    {"type": "log", "ref": "10:02 nginx(openobserve)", "summary": "upstream timeout 反复出现"}
   ],
   "impact": "Web 接口响应变慢，部分请求超时",
   "remediation": ["定位并重启异常进程", "必要时扩容计算资源"],
@@ -50,9 +50,11 @@ def _llm_config(provider="deepseek", default=True, priority=1):
             "settings": {"api_key": "sk-x", "model": f"{provider}-model"}}
 
 
-def _loki_config():
-    return {"type": "log_platform", "provider": "loki", "name": "Loki",
-            "enabled": True, "settings": {"url": "http://loki"}}
+def _openobserve_config():
+    return {"type": "log_platform", "provider": "openobserve", "name": "OpenObserve",
+            "enabled": True,
+            "settings": {"url": "http://o2:5080", "org": "default",
+                         "stream": "app_logs"}}
 
 
 @pytest.fixture
@@ -79,7 +81,7 @@ def patch_zabbix(monkeypatch):
 
 
 @pytest.fixture
-def patch_loki(monkeypatch):
+def patch_openobserve(monkeypatch):
     async def query(self, q):
         return [self.normalize(
             ts=q.start_ts + 120, host="web01", source="nginx", level="error",
@@ -87,7 +89,7 @@ def patch_loki(monkeypatch):
             raw={"line": "x"},
         )]
 
-    monkeypatch.setattr(LokiClient, "query", query)
+    monkeypatch.setattr(OpenObserveClient, "query", query)
 
 
 async def _ingest(client, token, payload):
@@ -126,11 +128,11 @@ async def _analyze_and_poll(client, auth_headers, alert_id, expected="success",
 
 
 async def test_full_analysis_with_evidence(client, auth_headers, monkeypatch,
-                                           patch_zabbix, patch_loki):
+                                           patch_zabbix, patch_openobserve):
     await _disable_auto(client, auth_headers)
     await client.post("/api/v1/configs", json=_zabbix_config(), headers=auth_headers)
     await client.post("/api/v1/configs", json=_llm_config(), headers=auth_headers)
-    await client.post("/api/v1/configs", json=_loki_config(), headers=auth_headers)
+    await client.post("/api/v1/configs", json=_openobserve_config(), headers=auth_headers)
 
     captured = {}
 
@@ -153,7 +155,7 @@ async def test_full_analysis_with_evidence(client, auth_headers, monkeypatch,
     assert {s["name"] for s in series} == {"CPU 使用率", "可用内存"}
     assert series[0]["stats"]["max"] > 0
     # 日志证据
-    assert report["log_context"]["platforms"][0]["provider"] == "loki"
+    assert report["log_context"]["platforms"][0]["provider"] == "openobserve"
     assert "timeout" in report["log_context"]["logs"][0]["message"]
     # Prompt 含两类证据段
     user_content = captured["messages"][1]["content"]

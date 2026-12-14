@@ -21,7 +21,7 @@ for _name, _tester in _LLM_TESTERS.items():
 # ---- 日志平台 ----
 from app.integrations.logs import build_platform_client, log_platform_tester
 
-for _name in ("graylog", "loki", "elasticsearch"):
+for _name in ("openobserve",):
     register_tester(_name, lambda conf, n=_name: log_platform_tester(
         {**conf, "_provider": n}))
     register_client_factory(
@@ -44,9 +44,3 @@ from app.integrations.vmware import build_vcenter_client, vcenter_tester
 
 register_tester("vcenter", vcenter_tester)
 register_client_factory("vcenter", lambda conf: build_vcenter_client(conf))
-
-# ---- OneOps CMDB ----
-from app.integrations.cmdb import build_cmdb_client, cmdb_tester
-
-register_tester("oneops", cmdb_tester)
-register_client_factory("oneops", lambda conf: build_cmdb_client(conf))

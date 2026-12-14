@@ -1,4 +1,4 @@
-"""ITOPS 后端入口。"""
+"""MYOPS 后端入口。"""
 from __future__ import annotations
 
 import asyncio
@@ -25,6 +25,9 @@ ALERT_SYNC_INTERVAL = 60
 # IPAM 每日自动扫描执行时刻（北京时间 02:00）
 IPAM_SCAN_HOUR = 2
 IPAM_SCAN_TZ_OFFSET = 8
+# 资产自动发现同步时刻（北京时间 03:00，错开 IPAM 扫描）
+ASSET_SYNC_HOUR = 3
+ASSET_SYNC_TZ_OFFSET = 8
 
 
 async def _alert_sync_loop() -> None:
@@ -60,6 +63,28 @@ async def _ipam_daily_scan_loop() -> None:
         await asyncio.sleep(300)
 
 
+async def _asset_sync_loop() -> None:
+    """后台循环：每天 03:00（北京时间）自动从 Zabbix / vCenter 同步资产。"""
+    from app.services import asset_sync_service
+
+    last_run_date = None
+    while True:
+        try:
+            bj_now = datetime.now(timezone.utc) + timedelta(hours=ASSET_SYNC_TZ_OFFSET)
+            today = bj_now.date()
+            if bj_now.hour == ASSET_SYNC_HOUR and last_run_date != today:
+                async with AsyncSessionLocal() as db:
+                    result = await asset_sync_service.sync_all(db)
+                for item in result.get("results") or []:
+                    logger.info("资产同步 %s：新增 %s，更新 %s，失联 %s",
+                                item.get("source"), item.get("created"),
+                                item.get("updated"), item.get("missing"))
+                last_run_date = today
+        except Exception:  # noqa: BLE001
+            logger.exception("资产每日自动同步异常")
+        await asyncio.sleep(300)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):  # noqa: ANN201
     configure_logging(settings.debug)
@@ -74,6 +99,13 @@ async def lifespan(app: FastAPI):  # noqa: ANN201
             await auth_service.seed_admin_user(db)
     except Exception:  # noqa: BLE001
         logger.exception("播种初始管理员失败")
+    # 播种内置资产类型与默认属性（幂等）
+    try:
+        from app.services import asset_service
+        async with AsyncSessionLocal() as db:
+            await asset_service.ensure_builtin_types(db)
+    except Exception:  # noqa: BLE001
+        logger.exception("播种内置资产类型失败")
     # 清理已过期的登出令牌黑名单
     async with AsyncSessionLocal() as db:
         await db.execute(delete(RevokedToken).where(
@@ -90,12 +122,13 @@ async def lifespan(app: FastAPI):  # noqa: ANN201
     # 启动后立即同步一次 Zabbix 告警，再进入定时循环
     sync_task = asyncio.create_task(_alert_sync_loop())
     ipam_task = asyncio.create_task(_ipam_daily_scan_loop())
-    logger.info("ITOPS 后端启动完成", extra={"db": settings.database_url.split(":", 1)[0]})
+    asset_task = asyncio.create_task(_asset_sync_loop())
+    logger.info("MYOPS 后端启动完成", extra={"db": settings.database_url.split(":", 1)[0]})
     yield
     # 关闭共享 httpx 客户端，释放连接资源
-    for task in (sync_task, ipam_task):
+    for task in (sync_task, ipam_task, asset_task):
         task.cancel()
-    for task in (sync_task, ipam_task):
+    for task in (sync_task, ipam_task, asset_task):
         try:
             await task
         except asyncio.CancelledError:
@@ -113,7 +146,7 @@ def create_app() -> FastAPI:
     configure_logging(settings.debug)
     app = FastAPI(
         title=settings.app_name,
-        version="0.2.0",
+        version="0.4.0",
         docs_url="/docs" if settings.enable_docs else None,
         redoc_url="/redoc" if settings.enable_docs else None,
         openapi_url="/openapi.json" if settings.enable_docs else None,

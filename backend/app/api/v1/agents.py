@@ -23,16 +23,6 @@ class AgentIn(BaseModel):
     is_default: bool = False
 
 
-class AgentOut(BaseModel):
-    id: int
-    name: str
-    provider: str
-    model: str
-    system_prompt: str
-    temperature: float
-    is_default: bool
-
-
 def _to_dict(a) -> dict:
     return {
         "id": a.id,

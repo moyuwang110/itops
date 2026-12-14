@@ -183,7 +183,6 @@ async def evaluate_noise_reduction(
 
     # ---- 2. 关联分析：父子关联 + 风暴检测 ----
     host = parsed.get("host") or ""
-    storm = False
     if settings.correlation_enabled and host:
         group_id = compute_correlation_group_id(host, settings.storm_window_minutes)
         result["correlation_group_id"] = group_id
@@ -205,7 +204,6 @@ async def evaluate_noise_reduction(
         # 风暴检测：窗口内同主机告警数超过阈值
         count = await count_recent_alerts_by_host(db, host, settings.storm_window_minutes)
         if count >= settings.storm_threshold:
-            storm = True
             result["storm"] = True
             # 风暴不直接抑制，而是标记供前端展示，但高级别告警仍通过
             if settings.suppression_enabled and _severity_rank(parsed.get("severity", "")) <= 2:

@@ -1,7 +1,7 @@
 """告警降噪服务测试：去重、抑制、关联分析、统计。"""
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest

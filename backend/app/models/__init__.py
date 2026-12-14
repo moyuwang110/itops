@@ -16,7 +16,9 @@ from app.models.constants import (
     CFG_ZABBIX,
 )
 from app.models.report import NotificationRecord, Report
+from app.models.remediation import RemediationAction
 from app.models.ipam import IPAddress, IPChangeLog, Subnet, Vlan
+from app.models.asset import CIAttribute, CIChangeLog, CIInstance, CIRelation, CIType
 
 __all__ = [
     "Agent",
@@ -26,10 +28,16 @@ __all__ = [
     "SystemSetting",
     "Report",
     "NotificationRecord",
+    "RemediationAction",
     "Vlan",
     "Subnet",
     "IPAddress",
     "IPChangeLog",
+    "CIType",
+    "CIAttribute",
+    "CIInstance",
+    "CIRelation",
+    "CIChangeLog",
     "ALERT_PROBLEM",
     "ALERT_RESOLVED",
     "ANALYSIS_PENDING",

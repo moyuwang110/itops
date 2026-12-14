@@ -1,6 +1,6 @@
 <template>
   <div class="page-container workbench">
-    <h2 class="page-title">工作台</h2>
+    <h2 class="page-title">告警工作台</h2>
 
     <!-- 统计卡片 -->
     <el-row :gutter="14">
@@ -105,7 +105,7 @@
         <el-card shadow="never">
           <template #header>
             <div class="card-header-flex">
-              <span>集成配置状态</span>
+              <span>系统配置状态</span>
               <el-link type="primary" @click="$router.push('/settings/zabbix')">管理配置</el-link>
             </div>
           </template>

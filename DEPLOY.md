@@ -1,4 +1,4 @@
-# ITOPS 部署初始化指引
+# MYOPS 运维平台 部署初始化指引
 
 ## 一、Docker Compose 一键部署（推荐）
 
@@ -25,18 +25,24 @@ docker compose up -d --build
 
 ### 初始化后的配置顺序
 
-1. 「集成配置 - Zabbix」：填写地址与 API Token（或账密），点「连通性测试」。兼容 Zabbix 6.0 / 7.0 / 8.0——7.0 起 API 移除了请求体 `auth` 字段，后端会自动探测版本并改用 `Authorization: Bearer` 头，无需手工配置。
-2. 「集成配置 - 大模型」：至少启用一家并设为默认，填写 API Key，点「连通测试」；可启用多家形成降级链。
-3. 「集成配置 - 日志平台」：按需启用 Graylog / Loki / ELK。
-4. 「集成配置 - 通知渠道」：配置飞书/企业微信群机器人 Webhook 与加签密钥，点「测试发送」。
-5. 「集成配置 - 分析参数」：设置自动分析开关、取数窗口、日志关键词与自动推送渠道。
-6. 「集成配置 - VMware vCenter」（可选）：填写 vCenter 地址/端口/用户名/密码/证书校验，点「连通性测试」。配置后告警工作台将自动关联虚拟机信息。
-7. 「CMDB」（可选）：填写 OneOps CMDB 地址、用户名、密码，点「连通性测试」。
+1. 「系统配置 - Zabbix」：填写地址与 API Token（或账密），点「连通性测试」。兼容 Zabbix 6.0 / 7.0 / 8.0——7.0 起 API 移除了请求体 `auth` 字段，后端会自动探测版本并改用 `Authorization: Bearer` 头，无需手工配置。
+2. 「系统配置 - 大模型」：至少启用一家并设为默认，填写 API Key，点「连通测试」；可启用多家形成降级链。
+3. 「系统配置 - 日志平台」：填写 OpenObserve 地址（容器内为 `http://openobserve:5080`）、组织、只读账号密码；点「加载」选择日志流，再按实际字段名配置主机/消息/级别/来源字段，最后点「连通性测试」。
+4. 「系统配置 - 通知渠道」：配置飞书/企业微信群机器人 Webhook 与加签密钥，点「测试发送」。
+5. 「系统配置 - 分析参数」：设置自动分析开关、取数窗口、日志关键词与自动推送渠道。
+6. 「系统配置 - VMware vCenter」（可选）：填写 vCenter 地址/端口/用户名/密码/证书校验，点「连通性测试」。配置后告警工作台将自动关联虚拟机信息。
+7. 「资产中心」（内置，无需额外配置）：
+   - 服务启动时自动创建 5 张资产表并幂等播种 6 类内置 CI 类型与默认属性，**无需手工初始化**；
+   - 配置好 Zabbix / vCenter 后，进入「资产中心 → 资产列表」点「立即同步」即可自动发现服务器与虚拟机；系统每日 03:00（北京时间）也会自动同步一次；
+   - 同步进来的资产自动填充主机名、主 IP、主机组、OS、CPU/内存/磁盘等字段；机房、机柜位置、序列号、责任人、业务系统等**人工字段需要自行补全**，且后续同步不会覆盖；
+   - 某台主机从 Zabbix 中删除后，对应资产会被标记为「失联」而非物理删除，历史与关系保留；
+   - 「类型与属性」页可为每类类型添加最多 10 个自定义属性；「关系拓扑」页可查看与建立资产关系（虚线为自动推断，可一键采纳）。
 8. 「IPAM 地址管理」（可选）：
    - 进入 IPAM 页签先创建 VLAN（可选），再创建网段（填写 CIDR、网关、用途，勾选/取消"自动扫描"）。
    - 网段创建后可点「立即扫描」触发一次，也可等每日 02:00 自动扫描。
    - 对固定 IP（服务器 / 打印机 / 网络设备）可进入地址明细手工登记责任人与用途。
    - 扫描检测到冲突（MAC 重复 / 已登记但扫描未在线）时，页面头部红色告警条自动浮现。
+   - 网段卡片会显示「关联资产 N」（按资产主 IP 落在该 CIDR 内实时统计），点击可跳转到资产中心并按网段过滤。
 9. 在 Zabbix 动作/媒介中配置 Webhook：
    - URL：`http://<服务器IP>:8080/api/v1/webhooks/zabbix`
    - 头：`X-Webhook-Token: <ZABBIX_WEBHOOK_TOKEN>`（或 URL 加 `?token=<TOKEN>`）
@@ -52,6 +58,7 @@ docker compose --profile postgres up -d --build
 表结构在服务启动时自动创建（SQLAlchemy `Base.metadata.create_all`），支持以下四张业务表：
 - `alerts` / `reports` / `agents` / `configs` 等告警分析核心表
 - **IPAM 四张表**：`vlans`、`subnets`、`ip_addresses`、`ip_change_logs`
+- **资产中心五张表**：`ci_types`、`ci_attributes`、`ci_instances`、`ci_relations`、`ci_change_logs`
 
 新增列时（如 `alerts.host_ip`）通过 `database.py` 中的 `_PG_COLUMN_DDL` 增量补齐（`ALTER TABLE ADD COLUMN IF NOT EXISTS`），无需手动迁移。
 
@@ -64,7 +71,7 @@ SQLite 与 PostgreSQL 之间切换仅需改 `DATABASE_URL` 并重启，无额外
 cd backend
 python3.11 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m pytest                         # 运行测试（150 个）
+.venv/bin/python -m pytest                         # 运行测试（167 个）
 .venv/bin/python -m uvicorn app.main:app --reload --port 8000
 
 # 前端（Node 22）
@@ -89,8 +96,9 @@ npm run build
 | --- | --- | --- |
 | Zabbix 告警同步 | 每 60 秒 | 拉取当前未恢复问题到本地 `alerts` 表；已不在 Zabbix 问题列表中的告警自动标记 `resolved`（含 `recovered_at`）。 |
 | IPAM 自动扫描 | 北京时间每日 02:00 | 扫描所有 `subnets.auto_scan=true` 的网段；单个网段失败不阻塞其他网段；扫描结果入库 + 冲突检测 + 变更日志。 |
+| 资产自动发现同步 | 北京时间每日 03:00 | 从 Zabbix 发现服务器、从 vCenter 发现虚拟机，按 `identity_key` upsert；遵守字段所有权；源中消失的 CI 标记 `missing`；各来源失败互相隔离，不影响其它来源。 |
 
-两个后台循环均在 `app/main.py` lifespan 中注册，容器退出时自动取消。
+三个后台循环均在 `app/main.py` lifespan 中注册，容器退出时自动取消。资产同步也可随时在「资产中心 → 资产列表」点「立即同步」手动触发。
 
 ### IPAM 手工登记与扫描的交互
 

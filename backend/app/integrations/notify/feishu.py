@@ -64,13 +64,13 @@ class FeishuChannel(NotifyChannel):
             "msg_type": "interactive",
             "card": {
                 "header": {
-                    "title": {"tag": "plain_text", "content": "ITOPS 通知测试"},
+                    "title": {"tag": "plain_text", "content": "MYOPS 通知测试"},
                     "template": "blue",
                 },
                 "elements": [{
                     "tag": "div",
                     "text": {"tag": "lark_md",
-                             "content": "**连接成功**\nITOPS 飞书机器人配置正确。"},
+                             "content": "**连接成功**\nMYOPS 飞书机器人配置正确。"},
                 }],
             },
         }

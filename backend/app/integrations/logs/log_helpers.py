@@ -20,20 +20,6 @@ def split_keywords(text: str) -> list[str]:
     return [w.strip() for w in _re.split(r"[,\s，]+", text or "") if w.strip()]
 
 
-def quote_term(word: str) -> str:
-    return '"%s"' % word.replace('"', "").strip()
-
-
-def or_expression(words: list[str]) -> str:
-    return "(" + " OR ".join(quote_term(w) for w in words) + ")"
-
-
-def loki_or_filter(words: list[str]) -> str:
-    import re as _re
-    escaped = [_re.escape(w) for w in words if w.strip()]
-    return '|~ "(?i:%s)"' % "|".join(escaped)
-
-
 def guess_level(text: str) -> str:
     low = text.lower()
     for lv in ("fatal", "panic", "error", "warn", "info", "debug", "trace"):

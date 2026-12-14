@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.models.alert import Alert
 from app.models.constants import ALERT_PROBLEM, ALERT_RESOLVED
-from app.services import alert_sync_service, zabbix_service
+from app.services import alert_service, alert_sync_service, zabbix_service
 
 
 class _FakeClient:
@@ -221,3 +221,24 @@ async def test_problem_to_parsed_shape():
     assert parsed["host_ip"] == "10.0.0.9"
     assert parsed["severity"] == "一般严重"
     assert parsed["is_recovery"] is False
+
+
+@pytest.mark.asyncio
+async def test_find_alert_prefers_event_id_over_primary_key(db_session):
+    """event_id 与其它告警主键撞号时，必须命中 event_id 对应的告警。
+
+    回归场景：Zabbix event_id 也是纯数字，若先按本地主键匹配，
+    点击告警进入工作台会展示另一条 id 相同的告警。
+    """
+    for evt in ("1", "3", "777"):
+        parsed = alert_service.problem_to_parsed(_problem(evt), host_ip="")
+        await alert_service.ingest_alert(db_session, parsed, {})
+    rows = (await db_session.execute(select(Alert).order_by(Alert.id))).scalars().all()
+    assert [(r.id, r.event_id) for r in rows] == [(1, "1"), (2, "3"), (3, "777")]
+
+    found = await alert_service.find_alert(db_session, "3")
+    assert found.id == 2 and found.event_id == "3"
+
+    # event_id 未命中时才回退本地主键
+    fallback = await alert_service.find_alert(db_session, "2")
+    assert fallback.id == 2

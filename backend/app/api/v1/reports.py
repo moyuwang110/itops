@@ -1,7 +1,7 @@
 """分析报告列表、详情、Markdown 导出、手动推送。"""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.core.exceptions import BizError
+from app.core.timeutil import to_naive_utc
 from app.models.alert import Alert
 from app.models.report import Report
 from app.services import alert_service, notify_service, report_service
@@ -22,15 +23,6 @@ router = APIRouter(prefix="/reports", tags=["reports"],
 
 class NotifyRequest(BaseModel):
     channels: list[str] = []
-
-
-def _naive_utc(dt: datetime | None) -> datetime | None:
-    """查询入参的 ISO 时间统一折算为 naive UTC（库内约定）。"""
-    if dt is None:
-        return None
-    if dt.tzinfo is not None:
-        return dt.astimezone(timezone.utc).replace(tzinfo=None)
-    return dt
 
 
 def _like(word: str) -> str:
@@ -77,7 +69,7 @@ async def list_reports(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     rows, total = await _fetch_items(
-        db, severity, keyword, _naive_utc(start), _naive_utc(end), page, page_size
+        db, severity, keyword, to_naive_utc(start), to_naive_utc(end), page, page_size
     )
     items = []
     for report, alert in rows:
@@ -103,8 +95,7 @@ async def export_report(report_id: int, db: AsyncSession = Depends(get_db)) -> R
     report = await report_service.get_report(db, report_id)
     if report is None:
         raise BizError("报告不存在", code="not_found", http_status=404)
-    alert = await db.get(Alert, report.alert_id)
-    filename = f"itops-report-{report.alert_id}.md"
+    filename = f"myops-report-{report.alert_id}.md"
     return Response(
         content=report.markdown,
         media_type="text/markdown; charset=utf-8",

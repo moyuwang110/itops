@@ -39,7 +39,7 @@
         <el-table-column prop="source" label="来源" width="130" show-overflow-tooltip />
         <el-table-column prop="message" label="日志内容" min-width="320" show-overflow-tooltip />
         <template #empty>
-          <el-empty v-if="!platforms.length" description="尚未配置或启用日志平台，请先到「集成配置-日志平台」添加" />
+          <el-empty v-if="!platforms.length" description="尚未配置或启用日志平台，请先到「系统配置-日志平台」添加" />
           <el-empty v-else description="选择平台与时间范围后查询" />
         </template>
       </el-table>

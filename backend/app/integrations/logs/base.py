@@ -14,7 +14,7 @@ class LogQuery:
     keyword: str = ""          # 原始查询串（用户输入，平台原生语法）
     host: str = ""
     level: str = ""            # 日志级别筛选（归一化后匹配，如 error/warn/info）
-    source: str = ""           # 来源筛选（如 graylog input / loki job / es index）
+    source: str = ""           # 来源筛选（如 OpenObserve 日志流 / channel）
     limit: int = 100
     # 多关键词（任一匹配，OR 语义）；为空则回退到 keyword
     keywords: list[str] | None = None
@@ -53,24 +53,6 @@ class LogPlatformClient:
 
     def _error(self, message: str, detail=None) -> IntegrationError:
         return IntegrationError(self.platform, message, detail=detail)
-
-    def _build_kv_query(self, q: LogQuery, host_field: str,
-                        fallback_star: bool = False) -> str:
-        """构造关键字 + 主机过滤表达式（Graylog / Elasticsearch 共用）。
-
-        fallback_star: 无任何过滤条件时是否回退为 "*"（匹配全部）。
-        """
-        from app.integrations.logs.log_helpers import or_expression, split_keywords
-        parts: list[str] = []
-        words = q.keywords if q.keywords is not None else split_keywords(q.keyword)
-        if words:
-            parts.append(or_expression(words))
-        elif q.keyword.strip():
-            parts.append(f"({q.keyword.strip()})")
-        if q.host.strip():
-            parts.append(f'{host_field}:"{q.host.strip()}"')
-        joined = " AND ".join(parts)
-        return joined or ("*" if fallback_star else joined)
 
     @staticmethod
     def normalize(ts: int | float | None, host: str, source: str,

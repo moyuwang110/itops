@@ -88,6 +88,48 @@
           </el-empty>
         </el-card>
 
+        <el-card shadow="never" class="panel" v-loading="assetLoading">
+          <div class="panel-title">
+            <el-icon><Coin /></el-icon> 所属资产
+            <el-tag v-if="assetItems.length" size="small" type="success" effect="plain" style="margin-left:6px">
+              匹配 {{ assetItems.length }} 项
+            </el-tag>
+          </div>
+          <template v-if="assetItems.length">
+            <el-table :data="assetItems" size="small" border style="width: 100%">
+              <el-table-column label="资产名称" min-width="150" show-overflow-tooltip>
+                <template #default="{ row }">
+                  <el-link type="primary" @click="goAsset(row)">{{ row.name || row.identity_key }}</el-link>
+                </template>
+              </el-table-column>
+              <el-table-column label="类型" width="100" align="center">
+                <template #default="{ row }">
+                  <el-tag size="small" effect="plain">{{ row.type_name || row.type_code }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="business_system" label="业务系统" min-width="110" show-overflow-tooltip>
+                <template #default="{ row }">{{ row.business_system || '-' }}</template>
+              </el-table-column>
+              <el-table-column prop="owner" label="责任人" width="100" show-overflow-tooltip>
+                <template #default="{ row }">{{ row.owner || '-' }}</template>
+              </el-table-column>
+              <el-table-column label="环境" width="90" align="center">
+                <template #default="{ row }">
+                  <el-tag v-if="row.environment" size="small" effect="plain">{{ envLabel(row.environment) }}</el-tag>
+                  <span v-else class="text-muted">-</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="匹配方式" width="100" align="center">
+                <template #default="{ row }">
+                  <el-tag size="small" type="info" effect="plain">{{ matchLabel(row.match_type) }}</el-tag>
+                </template>
+              </el-table-column>
+            </el-table>
+          </template>
+          <el-empty v-else-if="!assetLoading" description="未在资产中心匹配到该告警对应的资产"
+                    :image-size="60" />
+        </el-card>
+
         <el-card ref="metricCard" shadow="never" class="panel">
           <div class="panel-title">
             <el-icon><TrendCharts /></el-icon> 指标趋势（告警时刻前后窗口）
@@ -231,7 +273,7 @@
           {{ c.name }}（{{ c.provider }}）
         </el-checkbox>
       </el-checkbox-group>
-      <el-empty v-if="!channelOptions.length" description="尚未配置或启用通知渠道，请先到「集成配置-通知渠道」添加" :image-size="60" />
+      <el-empty v-if="!channelOptions.length" description="尚未配置或启用通知渠道，请先到「系统配置-通知渠道」添加" :image-size="60" />
       <template #footer>
         <el-button @click="notifyVisible = false">取消</el-button>
         <el-button type="primary" :loading="pushing" @click="doNotify">推送</el-button>
@@ -241,11 +283,11 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  ArrowLeft, Cpu, Download, MagicStick, Monitor, Promotion, Search, Tickets, TrendCharts, WarningFilled,
+  ArrowLeft, Coin, Cpu, Download, MagicStick, Monitor, Promotion, Search, Tickets, TrendCharts, WarningFilled,
 } from '@element-plus/icons-vue'
 import api from '../../utils/api'
 import EChart from '../../components/EChart.vue'
@@ -254,6 +296,7 @@ import { useThemeStore } from '../../stores/theme'
 import { useAgentStore } from '../../stores/agent'
 
 const route = useRoute()
+const router = useRouter()
 const theme = useThemeStore()
 const agentStore = useAgentStore()
 
@@ -267,6 +310,8 @@ const channelOptions = ref([])
 const metricCard = ref()
 const vmware = reactive({ matched: false, vm: null, reason: '', match_type: '' })
 const vmwareLoading = ref(false)
+const assetItems = ref([])
+const assetLoading = ref(false)
 
 const visibleSeries = ref([])
 const activeEvidence = ref(-1)
@@ -374,6 +419,41 @@ async function loadVmware() {
   }
 }
 
+async function loadAsset() {
+  const ip = (alert.host_ip || '').trim()
+  const host = (alert.host || '').trim()
+  if (!ip && !host) {
+    assetItems.value = []
+    return
+  }
+  assetLoading.value = true
+  try {
+    const { data } = await api.get('/assets/lookup', {
+      params: { ip: ip || undefined, hostname: host || undefined },
+    })
+    assetItems.value = data.items || []
+  } catch (e) {
+    assetItems.value = []
+  } finally {
+    assetLoading.value = false
+  }
+}
+
+function envLabel(env) {
+  return { prod: '生产', staging: '预发', dev: '测试', office: '办公' }[env] || env
+}
+
+function matchLabel(t) {
+  return {
+    ip: 'IP 精确', 'ip-fuzzy': 'IP 模糊', identity: '身份标识',
+    name: '名称', hostname: '主机名', fuzzy: '模糊匹配',
+  }[t] || t || '-'
+}
+
+function goAsset(row) {
+  router.push({ path: '/assets', query: { type: row.type_code, keyword: row.name || row.identity_key } })
+}
+
 async function runAnalyze() {
   analyzing.value = true
   try {
@@ -416,7 +496,7 @@ async function exportReport() {
   const url = URL.createObjectURL(resp.data)
   const a = document.createElement('a')
   a.href = url
-  a.download = `itops-report-${alert.id}.md`
+  a.download = `myops-report-${alert.id}.md`
   a.click()
   URL.revokeObjectURL(url)
 }
@@ -480,7 +560,25 @@ function locate(ev) {
 onMounted(async () => {
   await Promise.all([loadDetail(), loadChannels(), agentStore.load().catch(() => {})])
   if (alert.analysis_status === 'processing') startPolling()
-  await loadVmware()
+  await Promise.all([loadVmware(), loadAsset()])
+})
+
+// 同一路由组件内切换告警时重新加载，避免展示上一条告警的数据
+watch(() => route.params.id, async (id) => {
+  if (!id) return
+  stopPolling()
+  Object.keys(alert).forEach((k) => delete alert[k])
+  report.value = null
+  notifications.value = []
+  visibleSeries.value = []
+  activeEvidence.value = -1
+  vmware.matched = false
+  vmware.vm = null
+  vmware.reason = ''
+  assetItems.value = []
+  await loadDetail()
+  if (alert.analysis_status === 'processing') startPolling()
+  await Promise.all([loadVmware(), loadAsset()])
 })
 onBeforeUnmount(stopPolling)
 </script>

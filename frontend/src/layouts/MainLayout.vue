@@ -4,8 +4,8 @@
     <el-aside v-if="!isMobile" :width="collapsed ? 'var(--itops-sidebar-collapsed)' : 'var(--itops-sidebar-w)'"
               class="sidebar" :class="{ collapsed }">
       <div class="logo">
-        <el-icon :size="22"><Cpu /></el-icon>
-        <span v-show="!collapsed" class="logo-text">ITOPS 运维分析</span>
+        <img src="/favicon.png" alt="MYOPS" class="logo-img" />
+        <span v-show="!collapsed" class="logo-text">MYOPS 运维平台</span>
       </div>
       <el-menu :default-active="activeMenu" :collapse="collapsed" :collapse-transition="false"
                router class="side-menu" background-color="transparent">
@@ -31,8 +31,8 @@
     <!-- 移动端抽屉 -->
     <el-drawer v-model="drawerOpen" direction="ltr" size="240px" :with-header="false">
       <div class="logo dark-on-drawer">
-        <el-icon :size="22"><Cpu /></el-icon>
-        <span class="logo-text">ITOPS 运维分析</span>
+        <img src="/favicon.png" alt="MYOPS" class="logo-img" />
+        <span class="logo-text">MYOPS 运维平台</span>
       </div>
       <el-menu :default-active="activeMenu" router @select="drawerOpen = false" class="side-menu">
         <template v-for="item in menus" :key="item.title">
@@ -163,43 +163,64 @@ const pwdForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: ''
 
 const menus = [
   { title: '总览仪表盘', icon: 'Odometer', path: '/dashboard' },
-  { title: '工作台', icon: 'Platform', path: '/workbench' },
+  { title: '监控大屏', icon: 'DataBoard', path: '/screen' },
+  {
+    title: '工作台', icon: 'Platform',
+    children: [
+      { title: '告警工作台', icon: 'AlarmClock', path: '/workbench' },
+      { title: 'AI 分析报告', icon: 'Document', path: '/reports' },
+    ],
+  },
+  {
+    title: '监控中心', icon: 'Monitor',
+    children: [
+      { title: 'Zabbix 主机', icon: 'Monitor', path: '/monitoring/hosts' },
+      { title: '监控项查询', icon: 'Search', path: '/monitoring' },
+      { title: '未恢复问题', icon: 'Warning', path: '/monitoring/problems' },
+      { title: 'Vcenter', icon: 'Cpu', path: '/vms' },
+    ],
+  },
   {
     title: '告警中心', icon: 'Bell',
     children: [
-      { title: '告警列表', icon: 'Bell', path: '/alerts' },
+      { title: '告警列表', icon: 'List', path: '/alerts' },
       { title: '已恢复告警', icon: 'CircleCheck', path: '/alerts/resolved' },
-      { title: '分析报告', icon: 'Document', path: '/reports' },
     ],
   },
-  { title: '监控数据', icon: 'Monitor',
+  {
+    title: '资产中心', icon: 'Coin',
     children: [
-      { title: '主机', icon: 'Monitor', path: '/monitoring/hosts' },
-      { title: '主机与监控项', icon: 'Monitor', path: '/monitoring' },
-      { title: '未恢复问题', icon: 'Warning', path: '/monitoring/problems' },
+      { title: '资产列表', icon: 'Files', path: '/assets' },
+      { title: '类型与属性', icon: 'Grid', path: '/assets/types' },
+      { title: '关系拓扑', icon: 'Share', path: '/assets/topology' },
+      { title: '变更记录', icon: 'Tickets', path: '/assets/changes' },
     ],
   },
-  { title: '虚拟机管理', icon: 'Cpu', path: '/vms' },
-  { title: 'CMDB 配置项', icon: 'Coin', path: '/cmdb' },
-  { title: '日志查询', icon: 'Tickets', path: '/logs' },
+  { title: '日志查询', icon: 'Notebook', path: '/logs' },
+  {
+    title: '报表中心', icon: 'DataAnalysis',
+    children: [
+      { title: '报表输出', icon: 'Printer', path: '/report-output' },
+      { title: '服务器运行分析', icon: 'TrendCharts', path: '/report-output/runtime' },
+    ],
+  },
   {
     title: '运维工具箱', icon: 'Tools',
     children: [
-      { title: 'IPAM 地址管理', icon: 'Connection', path: '/ipam' },
+      { title: 'IPAM 管理', icon: 'Connection', path: '/ipam' },
       { title: 'DHCP 信息', icon: 'Promotion', path: '/toolbox/dhcp' },
     ],
   },
-  { title: 'AI Agent', icon: 'MagicStick', path: '/agents' },
+  { title: 'AI 分析 Agent', icon: 'MagicStick', path: '/agents' },
   {
-    title: '集成配置', icon: 'Setting',
+    title: '系统配置', icon: 'Setting',
     children: [
-      { title: 'Zabbix', icon: 'Connection', path: '/settings/zabbix' },
+      { title: 'Zabbix', icon: 'Link', path: '/settings/zabbix' },
       { title: '大模型', icon: 'ChatDotRound', path: '/settings/llm' },
-      { title: '日志平台', icon: 'Files', path: '/settings/logs' },
+      { title: '日志平台', icon: 'Memo', path: '/settings/logs' },
       { title: 'VMware vCenter', icon: 'Cpu', path: '/settings/vmware' },
-      { title: 'CMDB', icon: 'Coin', path: '/settings/cmdb' },
-      { title: '通知渠道', icon: 'Promotion', path: '/settings/notify' },
-      { title: '分析参数', icon: 'Tools', path: '/settings/system' },
+      { title: '通知渠道', icon: 'Message', path: '/settings/notify' },
+      { title: '分析参数', icon: 'Operation', path: '/settings/system' },
     ],
   },
 ]
@@ -208,6 +229,7 @@ const activeMenu = computed(() => {
   if (route.path.startsWith('/alerts/resolved')) return '/alerts/resolved'
   if (route.path.startsWith('/alerts')) return '/alerts'
   if (route.path.startsWith('/reports')) return '/reports'
+  if (route.path.startsWith('/assets')) return route.path
   if (route.path.startsWith('/settings')) {
     const tab = route.params.tab || 'zabbix'
     return `/settings/${tab}`
@@ -215,7 +237,7 @@ const activeMenu = computed(() => {
   return route.path
 })
 
-const pageTitle = computed(() => route.meta.title || 'ITOPS')
+const pageTitle = computed(() => route.meta.title || 'MYOPS')
 
 const themeIcon = computed(() => theme.mode === 'dark' ? 'Moon' : theme.mode === 'light' ? 'Sunny' : 'Monitor')
 const themeLabel = computed(() => ({ system: '跟随系统（点击切浅色）', light: '浅色（点击切深色）', dark: '深色（点击切跟随系统）' }[theme.mode]))
@@ -348,6 +370,12 @@ async function savePassword() {
   color: var(--el-color-primary);
   white-space: nowrap;
   border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.logo-img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .header {

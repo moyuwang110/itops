@@ -1,6 +1,6 @@
 <template>
   <div class="page-container">
-    <h2 class="page-title">集成配置</h2>
+    <h2 class="page-title">系统配置</h2>
     <el-card shadow="never">
       <el-tabs v-model="activeTab" @tab-change="onTabChange">
         <!-- Zabbix -->
@@ -101,27 +101,27 @@
                 <template #header><b>{{ p.label }} <span class="mono text-muted" style="font-weight:400">{{ p.key }}</span></b></template>
                 <el-form :model="forms.logs[p.key]" label-width="92px" size="small">
                   <el-form-item label="地址"><el-input v-model="forms.logs[p.key].url" :placeholder="p.urlPlaceholder" /></el-form-item>
-                  <template v-if="p.key === 'graylog'">
-                    <el-form-item label="API Token"><el-input v-model="forms.logs[p.key].api_token" type="password" show-password placeholder="不修改保持掩码" /></el-form-item>
-                    <el-form-item label="用户名"><el-input v-model="forms.logs[p.key].username" /></el-form-item>
-                    <el-form-item label="密码"><el-input v-model="forms.logs[p.key].password" type="password" show-password /></el-form-item>
-                    <el-form-item label="主机字段"><el-input v-model="forms.logs[p.key].host_field" placeholder="source" /></el-form-item>
-                  </template>
-                  <template v-else-if="p.key === 'loki'">
-                    <el-form-item label="用户名"><el-input v-model="forms.logs[p.key].username" /></el-form-item>
-                    <el-form-item label="密码"><el-input v-model="forms.logs[p.key].password" type="password" show-password /></el-form-item>
-                    <el-form-item label="主机标签"><el-input v-model="forms.logs[p.key].host_label" placeholder="host" /></el-form-item>
-                    <el-form-item label="默认选择器"><el-input v-model="forms.logs[p.key].default_selector" placeholder='{job=~".+"}' /></el-form-item>
-                  </template>
-                  <template v-else>
-                    <el-form-item label="索引模式"><el-input v-model="forms.logs[p.key].index" placeholder="filebeat-*" /></el-form-item>
-                    <el-form-item label="API Key"><el-input v-model="forms.logs[p.key].api_key" type="password" show-password /></el-form-item>
-                    <el-form-item label="用户名"><el-input v-model="forms.logs[p.key].username" /></el-form-item>
-                    <el-form-item label="密码"><el-input v-model="forms.logs[p.key].password" type="password" show-password /></el-form-item>
-                    <el-form-item label="主机字段"><el-input v-model="forms.logs[p.key].host_field" placeholder="host.name" /></el-form-item>
-                    <el-form-item label="消息字段"><el-input v-model="forms.logs[p.key].message_field" placeholder="message" /></el-form-item>
-                    <el-form-item label="时间字段"><el-input v-model="forms.logs[p.key].timestamp_field" placeholder="@timestamp" /></el-form-item>
-                  </template>
+                  <el-form-item label="组织"><el-input v-model="forms.logs[p.key].org" placeholder="default" /></el-form-item>
+                  <el-form-item label="日志流">
+                    <div class="stream-row">
+                      <el-select v-model="forms.logs[p.key].stream" filterable allow-create
+                                 default-first-option clearable placeholder="选择或输入日志流" style="flex:1">
+                        <el-option v-for="s in o2Streams" :key="s" :label="s" :value="s" />
+                      </el-select>
+                      <el-button size="small" :disabled="!ids.logs[p.key]"
+                                 :loading="loadingStreams" @click="loadStreams(p.key)">加载</el-button>
+                    </div>
+                    <div class="form-tip">「加载」会先保存当前配置，再读取该组织下的日志流</div>
+                  </el-form-item>
+                  <el-form-item label="用户名"><el-input v-model="forms.logs[p.key].username" placeholder="只读账号邮箱" /></el-form-item>
+                  <el-form-item label="密码"><el-input v-model="forms.logs[p.key].password" type="password" show-password /></el-form-item>
+                  <el-form-item label="主机字段"><el-input v-model="forms.logs[p.key].host_field" placeholder="host" /></el-form-item>
+                  <el-form-item label="消息字段"><el-input v-model="forms.logs[p.key].message_field" placeholder="message（填 __all__ 检索全部字段）" /></el-form-item>
+                  <el-form-item label="级别字段"><el-input v-model="forms.logs[p.key].level_field" placeholder="level" /></el-form-item>
+                  <el-form-item label="来源字段"><el-input v-model="forms.logs[p.key].source_field" placeholder="service" /></el-form-item>
+                  <div class="form-tip">
+                    OTLP 默认字段：host / message / level / service；Windows 事件流常见：host_name / body_message / body_rendering_info_level / body_channel
+                  </div>
                   <el-form-item label="校验证书"><el-switch v-model="forms.logs[p.key].verify_ssl" /></el-form-item>
                   <el-form-item label="启用"><el-switch v-model="forms.logs[p.key].enabled" /></el-form-item>
                   <el-form-item>
@@ -173,44 +173,6 @@
                   <el-tag v-if="resultOf('vmware', 'vcenter')" size="small"
                           :type="resultOf('vmware', 'vcenter').ok ? 'success' : 'danger'">
                     {{ resultOf('vmware', 'vcenter').message }}
-                  </el-tag>
-                </el-form>
-              </el-card>
-            </el-col>
-          </el-row>
-        </el-tab-pane>
-
-        <!-- CMDB -->
-        <el-tab-pane label="CMDB" name="cmdb">
-          <el-row :gutter="14">
-            <el-col :xs="24" :md="12">
-              <el-card class="provider-card" shadow="hover">
-                <template #header><b>OneOps CMDB <span class="mono text-muted" style="font-weight:400">oneops</span></b></template>
-                <el-form :model="forms.cmdb.oneops" label-width="100px" size="small">
-                  <el-form-item label="服务地址">
-                    <el-input v-model="forms.cmdb.oneops.base_url" placeholder="http://192.168.107.150:8000" />
-                  </el-form-item>
-                  <el-form-item label="用户名">
-                    <el-input v-model="forms.cmdb.oneops.username" placeholder="登录用户名" />
-                  </el-form-item>
-                  <el-form-item label="密码">
-                    <el-input v-model="forms.cmdb.oneops.password" type="password" show-password
-                              placeholder="不修改请保持掩码" />
-                  </el-form-item>
-                  <el-form-item label="校验证书">
-                    <el-switch v-model="forms.cmdb.oneops.verify_ssl" />
-                  </el-form-item>
-                  <el-form-item label="启用">
-                    <el-switch v-model="forms.cmdb.oneops.enabled" />
-                  </el-form-item>
-                  <el-form-item>
-                    <el-button type="primary" size="small" @click="save('cmdb', 'oneops')">保存</el-button>
-                    <el-button size="small" :disabled="!ids.cmdb.oneops" @click="test('cmdb', 'oneops')">连通性测试</el-button>
-                    <el-button size="small" type="danger" plain :disabled="!ids.cmdb.oneops" @click="remove('cmdb', 'oneops')">删除</el-button>
-                  </el-form-item>
-                  <el-tag v-if="resultOf('cmdb', 'oneops')" size="small"
-                          :type="resultOf('cmdb', 'oneops').ok ? 'success' : 'danger'">
-                    {{ resultOf('cmdb', 'oneops').message }}
                   </el-tag>
                 </el-form>
               </el-card>
@@ -352,7 +314,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
@@ -362,7 +324,7 @@ import { SEVERITY_LABELS } from '../../utils/format'
 const route = useRoute()
 const router = useRouter()
 
-const TABS = ['zabbix', 'llm', 'logs', 'vmware', 'cmdb', 'notify', 'system']
+const TABS = ['zabbix', 'llm', 'logs', 'vmware', 'notify', 'system']
 const activeTab = ref(TABS.includes(route.params.tab) ? route.params.tab : 'zabbix')
 
 watch(() => route.params.tab, (t) => {
@@ -379,9 +341,7 @@ const llmProviders = [
   { key: 'minimax', label: 'MiniMax', base: 'https://api.minimax.io/v1', model: 'MiniMax-M1' },
 ]
 const logProviders = [
-  { key: 'graylog', label: 'Graylog', urlPlaceholder: 'http://graylog.example.com:9000' },
-  { key: 'loki', label: 'Grafana Loki', urlPlaceholder: 'http://loki.example.com:3100' },
-  { key: 'elasticsearch', label: 'Elasticsearch / ELK', urlPlaceholder: 'http://es.example.com:9200' },
+  { key: 'openobserve', label: 'OpenObserve', urlPlaceholder: 'http://openobserve:5080' },
 ]
 const notifyProviders = [
   { key: 'feishu', label: '飞书群机器人' },
@@ -396,9 +356,7 @@ const forms = reactive({
   zabbix: { url: '', api_token: '', username: '', password: '', verify_ssl: true, enabled: false },
   llm: Object.fromEntries(llmProviders.map((p) => [p.key, emptyLlm(p)])),
   logs: {
-    graylog: { url: '', api_token: '', username: '', password: '', host_field: 'source', verify_ssl: true, enabled: false },
-    loki: { url: '', username: '', password: '', host_label: 'host', default_selector: '{job=~".+"}', verify_ssl: true, enabled: false },
-    elasticsearch: { url: '', index: 'filebeat-*', api_key: '', username: '', password: '', host_field: 'host.name', message_field: 'message', timestamp_field: '@timestamp', verify_ssl: true, enabled: false },
+    openobserve: { url: '', org: 'default', stream: 'default', username: '', password: '', host_field: 'host', message_field: 'message', level_field: 'level', source_field: 'service', verify_ssl: true, enabled: false },
   },
   notify: {
     feishu: { webhook_url: '', secret: '', enabled: false },
@@ -407,13 +365,11 @@ const forms = reactive({
   vmware: {
     vcenter: { host: '', port: 443, username: '', password: '', verify_ssl: false, enabled: false },
   },
-  cmdb: {
-    oneops: { base_url: '', username: '', password: '', verify_ssl: false, enabled: false },
-  },
 })
 
-const ids = reactive({ zabbix: null, llm: {}, logs: {}, notify: {}, vmware: {}, cmdb: {} })
+const ids = reactive({ zabbix: null, llm: {}, logs: {}, notify: {}, vmware: {} })
 const testResults = reactive({})
+const o2Streams = ref([])
 const enabledNotifyChannels = ref([])
 const sysForm = reactive({
   auto_analysis: true, before_minutes: 30, after_minutes: 10,
@@ -440,6 +396,7 @@ function removeRule(idx) {
 const loading = ref(false)
 const saving = ref(false)
 const testing = ref(false)
+const loadingStreams = ref(false)
 
 function resultOf(type, provider) {
   const key = provider ? `${type}:${provider}` : type
@@ -450,10 +407,9 @@ function resultOf(type, provider) {
 const SENSITIVE = {
   zabbix: ['api_token', 'password'],
   llm: ['api_key'],
-  logs: { graylog: ['api_token', 'password'], loki: ['password'], elasticsearch: ['api_key', 'password'] },
+  logs: { openobserve: ['password'] },
   notify: ['webhook_url', 'secret'],
   vmware: ['password'],
-  cmdb: ['password'],
 }
 
 function buildSettings(type, provider) {
@@ -493,9 +449,6 @@ async function loadAll() {
       } else if (row.type === 'vmware' && forms.vmware[row.provider]) {
         ids.vmware[row.provider] = row.id
         Object.assign(forms.vmware[row.provider], { ...row.settings, enabled: row.enabled })
-      } else if (row.type === 'cmdb' && forms.cmdb[row.provider]) {
-        ids.cmdb[row.provider] = row.id
-        Object.assign(forms.cmdb[row.provider], { ...row.settings, enabled: row.enabled })
       }
     }
     enabledNotifyChannels.value = data.filter((r) => r.type === 'notify_channel' && r.enabled)
@@ -522,7 +475,7 @@ async function loadAll() {
   }
 }
 
-async function save(type, provider) {
+async function save(type, provider, silent = false) {
   saving.value = true
   try {
     const body = type === 'zabbix'
@@ -531,21 +484,19 @@ async function save(type, provider) {
           type: type === 'logs' ? 'log_platform'
             : type === 'notify' ? 'notify_channel'
             : type === 'vmware' ? 'vmware'
-            : type === 'cmdb' ? 'cmdb'
             : 'llm',
           provider,
           name: type === 'llm' ? forms.llm[provider].name
             : type === 'logs' ? logProviders.find((p) => p.key === provider).label
             : type === 'notify' ? notifyProviders.find((p) => p.key === provider).label
-            : type === 'vmware' ? 'vCenter Server'
-            : 'OneOps CMDB',
+            : 'vCenter Server',
           settings: buildSettings(type, provider),
           enabled: forms[type][provider].enabled,
           is_default: type === 'llm' ? forms.llm[provider].is_default : false,
           priority: type === 'llm' ? forms.llm[provider].priority : 100,
         }
     await api.post('/configs', body)
-    ElMessage.success('已保存')
+    if (!silent) ElMessage.success('已保存')
     await loadAll()
   } finally {
     saving.value = false
@@ -569,6 +520,20 @@ async function test(type, provider) {
     testResults[provider ? `${type}:${provider}` : type] = data
   } finally {
     testing.value = false
+  }
+}
+
+// 读取 OpenObserve 可用日志流：先保存配置，再按已保存的地址与凭据查询
+async function loadStreams(provider) {
+  loadingStreams.value = true
+  try {
+    await save('logs', provider, true)
+    const { data } = await api.get('/logs/streams', { params: { platform: provider } })
+    o2Streams.value = data.streams || []
+    if (!o2Streams.value.length) ElMessage.warning('该组织下暂无日志流')
+    else ElMessage.success(`已加载 ${o2Streams.value.length} 个日志流`)
+  } finally {
+    loadingStreams.value = false
   }
 }
 
@@ -602,6 +567,11 @@ onMounted(loadAll)
   font-size: 12px;
   line-height: 1.5;
   margin-top: 2px;
+}
+.stream-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
 }
 .rules-list {
   display: flex;

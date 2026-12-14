@@ -1,15 +1,13 @@
 """接口链路补充：Zabbix 查询 API、报告列表/导出/时间筛选、仪表盘、手动推送、日志查询 API。"""
 from __future__ import annotations
 
-import anyio
-
 from app.integrations.llm import LLMChain, LLMResponse
-from app.integrations.logs.loki import LokiClient
+from app.integrations.logs.openobserve import OpenObserveClient
 from app.integrations.zabbix.client import ZabbixClient
 
 from tests.test_analysis import (
     GOOD_RESULT, PROBLEM, _alert_dt, _analyze_and_poll, _disable_auto,
-    _llm_config, _loki_config, _zabbix_config,
+    _llm_config, _openobserve_config, _zabbix_config,
 )
 
 
@@ -51,7 +49,7 @@ async def test_zabbix_query_api(client, auth_headers, monkeypatch):
 
 
 async def _make_report(client, auth_headers, monkeypatch, with_zabbix=False,
-                       with_loki=False):
+                       with_openobserve=False):
     await _disable_auto(client, auth_headers)
     if with_zabbix:
         await client.post("/api/v1/configs", json=_zabbix_config(),
@@ -74,15 +72,15 @@ async def _make_report(client, auth_headers, monkeypatch, with_zabbix=False,
         monkeypatch.setattr(ZabbixClient, "list_items", list_items)
         monkeypatch.setattr(ZabbixClient, "history", history)
 
-    if with_loki:
-        await client.post("/api/v1/configs", json=_loki_config(),
+    if with_openobserve:
+        await client.post("/api/v1/configs", json=_openobserve_config(),
                           headers=auth_headers)
 
         async def lquery(self, q):
             return [self.normalize(q.start_ts, "web01", "nginx", "error",
                                    "upstream timeout", {})]
 
-        monkeypatch.setattr(LokiClient, "query", lquery)
+        monkeypatch.setattr(OpenObserveClient, "query", lquery)
 
     await client.post("/api/v1/configs", json=_llm_config(), headers=auth_headers)
 
@@ -159,19 +157,19 @@ async def test_report_list_time_filter(client, auth_headers, monkeypatch):
 
 
 async def test_logs_query_api(client, auth_headers, monkeypatch):
-    await client.post("/api/v1/configs", json=_loki_config(), headers=auth_headers)
+    await client.post("/api/v1/configs", json=_openobserve_config(), headers=auth_headers)
 
     async def lquery(self, q):
         return [self.normalize(q.start_ts, "web01", "nginx", "error",
                                "boom", {})]
 
-    monkeypatch.setattr(LokiClient, "query", lquery)
+    monkeypatch.setattr(OpenObserveClient, "query", lquery)
     platforms = await client.get("/api/v1/logs/platforms", headers=auth_headers)
-    assert platforms.json()[0]["provider"] == "loki"
+    assert platforms.json()[0]["provider"] == "openobserve"
 
     resp = await client.get(
         "/api/v1/logs/query",
-        params={"platform": "loki", "keyword": "error", "host": "web01",
+        params={"platform": "openobserve", "keyword": "error", "host": "web01",
                 "start": "2026-09-22T09:00:00", "end": "2026-09-22T11:00:00"},
         headers=auth_headers,
     )

@@ -2,14 +2,14 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.timeutil import to_iso, utc_from_ts, utcnow
+from app.core.timeutil import to_iso, to_naive_utc, utc_from_ts, utcnow
 from app.models.alert import Alert
 from app.models.constants import (
     ALERT_PROBLEM,
@@ -50,9 +50,7 @@ def _parse_time(data: dict[str, Any]) -> datetime | None:
                     raw = val.split("+")[0].strip() if "%z" not in fmt else val
                     dt = datetime.strptime(raw, fmt)
                     # aware datetime → 转 UTC 再去 tzinfo；naive 原样返回
-                    if dt.tzinfo is not None:
-                        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
-                    return dt
+                    return to_naive_utc(dt)
                 except ValueError:
                     continue
     # 3) Zabbix 宏拼接 EVENT.DATE(YYYY.MM.DD) + EVENT.TIME(HH:MM:SS)
@@ -164,12 +162,17 @@ async def get_alert_by_event(db: AsyncSession, event_id: str) -> Alert | None:
 
 
 async def find_alert(db: AsyncSession, key: str) -> Alert | None:
-    """按本地主键（纯数字）或 Zabbix event_id 解析告警。"""
+    """按 Zabbix event_id 解析告警；仅在 event_id 未命中时回退本地主键。
+
+    必须先查 event_id：event_id 也是纯数字（如 "380"），若先按主键匹配，
+    会命中另一条 id 相同的告警，导致详情/分析/确认操作串到别的告警上。
+    """
+    alert = await get_alert_by_event(db, key)
+    if alert is not None:
+        return alert
     if key.isdigit():
-        a = await get_alert(db, int(key))
-        if a is not None:
-            return a
-    return await get_alert_by_event(db, key)
+        return await get_alert(db, int(key))
+    return None
 
 
 async def list_alerts(db: AsyncSession, *, status: str | None = None,

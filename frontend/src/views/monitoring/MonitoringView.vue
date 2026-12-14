@@ -1,6 +1,6 @@
 <template>
   <div class="page-container">
-    <h2 class="page-title">监控数据（Zabbix）</h2>
+    <h2 class="page-title">监控项查询</h2>
 
     <el-row :gutter="14">
       <el-col :xs="24" :md="8" :lg="6">

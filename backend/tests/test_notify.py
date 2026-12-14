@@ -154,7 +154,7 @@ def test_notify_link_uses_hash_route():
 def test_view_build_from_result():
     result = {
         "root_causes": [{"cause": "磁盘满", "confidence": "高", "reason": "r"}],
-        "evidence": [{"type": "log", "ref": "10:00 graylog", "summary": "No space"}],
+        "evidence": [{"type": "log", "ref": "10:00 openobserve", "summary": "No space"}],
         "remediation": [{"step": "清理日志"}],
         "impact": "写入失败",
     }

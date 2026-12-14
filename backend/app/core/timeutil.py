@@ -14,6 +14,15 @@ def utc_from_ts(ts: int | float) -> datetime:
     return datetime.fromtimestamp(int(ts), tz=timezone.utc).replace(tzinfo=None)
 
 
+def to_naive_utc(dt: datetime | None) -> datetime | None:
+    """aware datetime 统一转 naive UTC；naive 原样返回。"""
+    if dt is None:
+        return None
+    if dt.tzinfo is not None:
+        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
+
+
 def to_iso(dt: datetime | None) -> str | None:
     """naive datetime 视为 UTC 并补时区偏移；aware datetime 原样输出。"""
     if dt is None:

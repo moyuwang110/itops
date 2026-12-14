@@ -1,6 +1,6 @@
 <template>
   <div class="page-container">
-    <h2 class="page-title">Zabbix 当前未恢复问题</h2>
+    <h2 class="page-title">未恢复问题</h2>
 
     <el-card shadow="never">
       <div class="filter-bar">

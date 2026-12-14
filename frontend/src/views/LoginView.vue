@@ -2,8 +2,8 @@
   <div class="login-page">
     <div class="login-card">
       <div class="brand">
-        <el-icon :size="34" color="var(--el-color-primary)"><Cpu /></el-icon>
-        <h1>ITOPS 智能运维分析平台</h1>
+        <img src="/favicon.png" alt="MYOPS" class="brand-logo" />
+        <h1>MYOPS 运维平台</h1>
         <p class="subtitle">Zabbix 告警 · AI 根因分析 · 日志关联 · 通知推送</p>
       </div>
       <el-form ref="formRef" :model="form" :rules="rules" @keyup.enter="submit" size="large">
@@ -87,6 +87,12 @@ async function submit() {
 .brand {
   text-align: center;
   margin-bottom: 24px;
+}
+
+.brand-logo {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
 }
 
 .brand h1 {

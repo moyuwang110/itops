@@ -1,6 +1,6 @@
 <template>
   <div class="page-container">
-    <h2 class="page-title">虚拟机管理</h2>
+    <h2 class="page-title">Vcenter</h2>
 
     <el-card shadow="never">
       <div class="toolbar">

@@ -244,6 +244,8 @@ class ZabbixClient:
                        "active_available", "error", "description"],
             "selectInterfaces": ["ip", "dns", "useip", "type", "port", "available", "error"],
             "selectHostGroups": ["groupid", "name"],
+            "selectInventory": ["os", "os_full", "location", "serialno_a",
+                                "model", "vendor", "contact"],
             "sortfield": "host",
             "limit": limit,
         }
@@ -256,6 +258,7 @@ class ZabbixClient:
             base = self._norm_host(row)
             groups = [g.get("name") or "" for g in (row.get("hostgroups") or [])]
             available = self._host_available(row)
+            inv = row.get("inventory") or {}
             out.append({
                 **base,
                 "status": str(row.get("status", "0")),
@@ -266,8 +269,23 @@ class ZabbixClient:
                 "error": self._host_error(row),
                 "description": row.get("description") or "",
                 "hostgroups": [g for g in groups if g],
+                "os": self._host_os(inv),
+                "location": inv.get("location") or "",
+                "serial_no": inv.get("serialno_a") or "",
+                "model": inv.get("model") or "",
+                "vendor": inv.get("vendor") or "",
+                "contact": inv.get("contact") or "",
             })
         return out
+
+    @staticmethod
+    def _host_os(inv: dict[str, Any]) -> str:
+        """主机操作系统：优先清单里的 os_full，其次 os。"""
+        for key in ("os_full", "os"):
+            value = (inv.get(key) or "").strip()
+            if value:
+                return value
+        return ""
 
     @staticmethod
     def _host_available(row: dict[str, Any]) -> str:
@@ -398,6 +416,44 @@ class ZabbixClient:
             })
         return out
 
+    async def get_host(self, host_id: str) -> dict[str, Any] | None:
+        """按 hostid 查询单台主机信息。"""
+        rows = await self._call("host.get", {
+            "hostids": [str(host_id)],
+            "output": ["hostid", "host", "name", "status"],
+            "selectInterfaces": ["ip", "dns", "useip"],
+        })
+        if not rows:
+            return None
+        return self._norm_host(rows[0])
+
+    async def items_for_analysis(self, host_id: str, limit: int = 2000) -> list[dict[str, Any]]:
+        """主机的数值型监控项清单（供运行分析分类取数）。"""
+        rows = await self._call("item.get", {
+            "hostids": str(host_id),
+            "output": ["itemid", "name", "key_", "value_type", "units",
+                       "lastvalue", "state", "status"],
+            "filter": {"status": 0},
+            "sortfield": "name",
+            "limit": limit,
+        })
+        out: list[dict[str, Any]] = []
+        for r in rows or []:
+            try:
+                value_type = int(r.get("value_type", 0))
+            except (TypeError, ValueError):
+                continue
+            if value_type not in (0, 3):  # 仅数值型（浮点/无符号整数）
+                continue
+            out.append({
+                "item_id": r.get("itemid"),
+                "name": r.get("name") or r.get("key_"),
+                "key_": r.get("key_") or "",
+                "value_type": value_type,
+                "units": r.get("units") or "",
+            })
+        return out
+
     async def history(self, item_id: str, value_type: int,
                       time_from: int, time_till: int,
                       limit: int = 1000) -> list[dict[str, Any]]:
@@ -514,6 +570,38 @@ class ZabbixClient:
             ]
             result.append(p)
         return result
+
+    # ---------- 可执行脚本（自动处置） ----------
+
+    async def list_scripts(self, name: str | None = None,
+                           limit: int = 200) -> list[dict[str, Any]]:
+        """查询 Zabbix 中已定义的脚本（用于 Runbook 白名单映射核对）。"""
+        params: dict[str, Any] = {
+            "output": ["scriptid", "name", "scope", "type", "command"],
+            "sortfield": "name",
+            "limit": limit,
+        }
+        if name:
+            params["search"] = {"name": name}
+        rows = await self._call("script.get", params)
+        return [
+            {
+                "script_id": r.get("scriptid"),
+                "name": r.get("name"),
+                "scope": r.get("scope"),
+                "type": r.get("type"),
+                "command": r.get("command"),
+            }
+            for r in (rows or [])
+        ]
+
+    async def execute_script(self, script_id: str, host_id: str) -> dict[str, Any]:
+        """在指定主机上执行 Zabbix 预置脚本，返回 {response, value}。"""
+        result = await self._call("script.execute", {
+            "scriptid": script_id,
+            "hostid": host_id,
+        })
+        return result or {}
 
 
 async def zabbix_tester(conf: dict[str, Any]) -> tuple[bool, str]:

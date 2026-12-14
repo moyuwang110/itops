@@ -1,6 +1,6 @@
 <template>
   <div class="page-container">
-    <h2 class="page-title">IPAM 地址管理</h2>
+    <h2 class="page-title">IPAM 管理</h2>
 
     <!-- 冲突告警栏 -->
     <el-alert v-if="conflicts.length" type="error" :closable="false" show-icon class="conflict-banner">
@@ -46,6 +46,10 @@
                   <div class="subnet-meta">
                     <span>已用 {{ s.used }} / {{ s.total }}</span>
                     <span v-if="s.conflict" class="text-danger">冲突 {{ s.conflict }}</span>
+                    <el-link v-if="assetCounts[s.id]" type="primary" class="asset-link"
+                             @click.stop="goSubnetAssets(s)">
+                      关联资产 {{ assetCounts[s.id] }}
+                    </el-link>
                   </div>
                   <div class="subnet-actions" @click.stop>
                     <el-button link type="primary" size="small" :loading="scanningId === s.id" @click="scanSubnet(s)">扫描</el-button>
@@ -307,14 +311,17 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../../utils/api'
 import { fmtTime } from '../../utils/format'
 
+const router = useRouter()
 const activeTab = ref('subnets')
 
 const subnets = ref([])
+const assetCounts = ref({})
 const vlans = ref([])
 const subnetLoading = ref(false)
 const vlanLoading = ref(false)
@@ -412,6 +419,24 @@ async function loadVlans() {
   } finally {
     vlanLoading.value = false
   }
+}
+
+// 各网段内的资产数量（资产中心按主 IP 归属统计，网段数据仍以 IPAM 为准）
+async function loadAssetCounts() {
+  try {
+    const { data } = await api.get('/assets/subnet-assets')
+    const raw = data?.counts || {}
+    const out = {}
+    Object.entries(raw).forEach(([k, v]) => { out[k] = v })
+    assetCounts.value = out
+  } catch {
+    assetCounts.value = {}
+  }
+}
+
+// 点击「关联资产 N」跳转到资产中心
+function goSubnetAssets(subnet) {
+  router.push({ path: '/assets', query: { cidr: subnet.cidr } })
 }
 
 async function loadConflicts() {
@@ -655,7 +680,7 @@ function focusConflict() {
 }
 
 onMounted(async () => {
-  await Promise.all([loadVlans(), loadSubnets()])
+  await Promise.all([loadVlans(), loadSubnets(), loadAssetCounts()])
   await loadConflicts()
   await loadLogs()
 })
@@ -717,6 +742,9 @@ onMounted(async () => {
   font-size: 12px;
   color: var(--el-text-color-secondary);
   margin-top: 6px;
+}
+.asset-link {
+  font-size: 12px;
 }
 .subnet-actions {
   margin-top: 6px;

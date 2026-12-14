@@ -128,11 +128,15 @@ class LLMClient:
             ) from exc
 
         if resp.status_code != 200:
-            raise IntegrationError(
-                self.provider,
-                f"HTTP {resp.status_code}",
-                detail=resp.text[:500],
-            )
+            # 透出供应商错误正文里的关键信息（如 402 套餐用量上限、401 key 无效）
+            reason = ""
+            try:
+                err = resp.json().get("error") or {}
+                reason = str(err.get("message") or "").strip()
+            except ValueError:
+                reason = ""
+            msg = f"HTTP {resp.status_code}" + (f"：{reason[:200]}" if reason else "")
+            raise IntegrationError(self.provider, msg, detail=resp.text[:500])
         try:
             data = resp.json()
             content = data["choices"][0]["message"]["content"]

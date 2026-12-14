@@ -26,6 +26,21 @@ services:
     depends_on:
       - backend
 
+  # 可选：内置日志平台 OpenObserve（docker compose --profile logs up -d）
+  # 首次启动后访问 http://<host>:${OPENOBSERVE_PORT:-5080} 用下方账号登录
+  openobserve:
+    image: public.ecr.aws/zinclabs/openobserve:v1.2.0
+    profiles: ["logs"]
+    restart: unless-stopped
+    environment:
+      ZO_ROOT_USER_EMAIL: ${ZO_ROOT_USER_EMAIL:-admin@itops.local}
+      ZO_ROOT_USER_PASSWORD: ${ZO_ROOT_USER_PASSWORD:-Itops@2026}
+      ZO_DATA_DIR: /data
+    volumes:
+      - itops-o2data:/data
+    ports:
+      - "${OPENOBSERVE_PORT:-5080}:5080"
+
   # 可选：docker compose --profile postgres up -d
   postgres:
     image: postgres:16-alpine
@@ -46,3 +61,4 @@ services:
 volumes:
   itops-data:
   itops-pgdata:
+  itops-o2data:

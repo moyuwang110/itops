@@ -1,6 +1,6 @@
 <template>
   <div class="page-container">
-    <h2 class="page-title">分析报告</h2>
+    <h2 class="page-title">AI 分析报告</h2>
     <el-card shadow="never">
       <div class="toolbar">
         <el-input v-model="keyword" placeholder="主机 / 告警标题" clearable style="width:240px"
@@ -105,7 +105,8 @@ async function load(p) {
 }
 
 function goWorkbench(row) {
-  router.push(`/alerts/${row.alert_id}`)
+  // 详情接口按 Zabbix event_id 解析，内部主键仅作兜底
+  router.push(`/alerts/${row.alert?.event_id || row.alert_id}`)
 }
 
 async function exportMd(row) {
@@ -113,7 +114,7 @@ async function exportMd(row) {
   const url = URL.createObjectURL(resp.data)
   const a = document.createElement('a')
   a.href = url
-  a.download = `itops-report-${row.alert_id}.md`
+  a.download = `myops-report-${row.alert_id}.md`
   a.click()
   URL.revokeObjectURL(url)
 }

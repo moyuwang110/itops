@@ -31,8 +31,9 @@ def alert_dict(alert: Alert) -> dict[str, Any]:
     }
 
 
-def build_link(alert_id: int) -> str:
-    # 前端为 hash 路由，必须包含 /#/ 前缀，否则链接打不开详情页
+def build_link(alert_id: str | int) -> str:
+    # 前端为 hash 路由，必须包含 /#/ 前缀，否则链接打不开详情页；
+    # 详情接口按 event_id 解析，调用方应优先传 event_id
     return f"{settings.public_base_url.rstrip('/')}/#/alerts/{alert_id}"
 
 
@@ -71,7 +72,7 @@ async def push_report(db: AsyncSession, report_id: int,
         raise ValueError("报告不存在")
     alert = await db.get(Alert, report.alert_id)
     view = build_notify_view(
-        alert_dict(alert), report.result, build_link(report.alert_id)
+        alert_dict(alert), report.result, build_link(alert.event_id)
     )
 
     results: list[dict[str, Any]] = []

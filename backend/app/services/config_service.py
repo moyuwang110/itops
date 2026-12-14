@@ -13,7 +13,6 @@ from app.core.security import MASK, SENSITIVE_KEYS, cipher, mask_settings
 from app.core.timeutil import to_iso, utcnow
 from app.integrations import CONNECTION_TESTERS
 from app.models.config import IntegrationConfig, SystemSetting
-from app.models.constants import CFG_LLM
 
 logger = logging.getLogger(__name__)
 

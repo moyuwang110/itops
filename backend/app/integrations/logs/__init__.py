@@ -1,13 +1,9 @@
-"""Graylog / Loki / Elasticsearch 日志平台适配。"""
+"""OpenObserve 日志平台适配。"""
 from app.integrations.logs.base import LogPlatformClient, LogQuery
-from app.integrations.logs.graylog import GraylogClient
-from app.integrations.logs.loki import LokiClient
-from app.integrations.logs.elasticsearch import ElasticsearchClient
+from app.integrations.logs.openobserve import OpenObserveClient
 
 _PLATFORMS = {
-    "graylog": GraylogClient,
-    "loki": LokiClient,
-    "elasticsearch": ElasticsearchClient,
+    "openobserve": OpenObserveClient,
 }
 
 
@@ -31,9 +27,7 @@ async def log_platform_tester(conf: dict) -> tuple[bool, str]:
 __all__ = [
     "LogPlatformClient",
     "LogQuery",
-    "GraylogClient",
-    "LokiClient",
-    "ElasticsearchClient",
+    "OpenObserveClient",
     "build_platform_client",
     "log_platform_tester",
 ]

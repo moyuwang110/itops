@@ -4,7 +4,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
-import json
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -112,9 +111,6 @@ class CredentialCipher:
         except InvalidToken as exc:
             raise ValueError("凭据解密失败：密钥不匹配或数据损坏") from exc
 
-    def is_encrypted(self, value: str) -> bool:
-        return bool(value) and value.startswith(self._prefix)
-
 
 cipher = CredentialCipher()
 
@@ -152,7 +148,3 @@ def _mask_url(url: str) -> str:
         return f"{scheme}://{host}/******"
     except (ValueError, AttributeError):
         return MASK
-
-
-def dumps_json(data: Any) -> str:
-    return json.dumps(data, ensure_ascii=False, default=str)

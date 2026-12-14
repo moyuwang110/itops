@@ -21,9 +21,17 @@ async def platforms(db: AsyncSession = Depends(get_db)) -> list[dict]:
     return await log_service.enabled_platforms(db)
 
 
+@router.get("/streams", summary="日志流列表（OpenObserve）")
+async def streams(
+    platform: str = Query(default="openobserve", description="日志平台（当前仅 openobserve）"),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    return {"streams": await log_service.platform_streams(db, platform)}
+
+
 @router.get("/query", summary="统一日志查询")
 async def query(
-    platform: str = Query(..., description="graylog/loki/elasticsearch"),
+    platform: str = Query(..., description="日志平台（当前仅 openobserve）"),
     start: str | None = None,
     end: str | None = None,
     keyword: str = "",

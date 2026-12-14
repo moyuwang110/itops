@@ -115,9 +115,22 @@ async def query_usage_top(db: AsyncSession, top: int = 5) -> dict[str, Any]:
         picked.sort(key=lambda r: r[field], reverse=True)
         return picked[:top]
 
+    def _avg(field: str) -> float | None:
+        vals = [r[field] for r in rows if r.get(field) is not None]
+        return round(sum(vals) / len(vals), 1) if vals else None
+
     return {
         "host_total": len(rows),
         "availability": availability,
+        "usage_avg": {
+            "cpu": _avg("cpu"),
+            "memory": _avg("memory"),
+            "disk": _avg("disk"),
+        },
+        "usage_hosts": sum(
+            1 for r in rows
+            if any(r.get(f) is not None for f in ("cpu", "memory", "disk"))
+        ),
         "cpu_top": _top("cpu"),
         "memory_top": _top("memory"),
         "disk_top": _top("disk"),

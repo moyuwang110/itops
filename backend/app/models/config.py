@@ -18,7 +18,7 @@ class IntegrationConfig(Base, TimestampMixin):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     type: Mapped[str] = mapped_column(String(32), index=True)
-    # 供应商：llm -> deepseek/doubao/qwen/minimax；log -> graylog/loki/elasticsearch；
+    # 供应商：llm -> deepseek/doubao/qwen/minimax；log -> openobserve；
     # notify -> feishu/wecom；zabbix 固定 zabbix
     provider: Mapped[str] = mapped_column(String(32), index=True)
     name: Mapped[str] = mapped_column(String(128))

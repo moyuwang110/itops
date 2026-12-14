@@ -33,7 +33,7 @@ def render_markdown(alert: dict[str, Any], result: dict[str, Any],
                     metric_ctx: dict[str, Any], log_ctx: dict[str, Any],
                     meta: dict[str, Any]) -> str:
     L: list[str] = []
-    L.append(f"# 告警 AI 根因分析报告")
+    L.append("# 告警 AI 根因分析报告")
     L.append("")
     L.append(f"- 告警标题：{alert.get('title') or ''}")
     L.append(f"- 主机：{alert.get('host') or ''}")

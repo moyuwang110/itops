@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     )
 
     # 基础
-    app_name: str = "ITOPS 智能运维分析平台"
+    app_name: str = "MYOPS 运维平台"
     debug: bool = False
     public_base_url: str = "http://localhost:8080"
     cors_origins: str = "*"

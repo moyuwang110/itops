@@ -1,7 +1,6 @@
 """AI 根因分析编排：上下文聚合 → 大模型 → 结构化报告 → 自动通知。"""
 from __future__ import annotations
 
-import asyncio
 import logging
 import time
 from typing import Any
@@ -10,7 +9,6 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import AsyncSessionLocal
-from app.core.exceptions import IntegrationError
 from app.core.timeutil import to_epoch, to_iso, utcnow
 from app.integrations.llm import LLMParserError, parse_structured_json
 from app.models.alert import Alert
@@ -115,15 +113,12 @@ async def _run_with_session(db: AsyncSession, alert_id: int,
         )
 
         # 3) 大模型分析（默认供应商 + 备用降级）
-        agent = None
         agent_obj = None
         if agent_id is not None:
             from app.models.agent import Agent
             agent_obj = await db.get(Agent, agent_id)
             if agent_obj is None:
                 raise ValueError(f"Agent 不存在: {agent_id}")
-            agent = {"id": agent_obj.id, "name": agent_obj.name,
-                     "provider": agent_obj.provider, "model": agent_obj.model}
             chain = await llm_service.get_llm_chain(db, providers=[agent_obj.provider])
             chain.apply_overrides(model=agent_obj.model or None,
                                   temperature=agent_obj.temperature)

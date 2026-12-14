@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import pytest
 
-from app.services import network_tool_service
 from app.services.network_tool_service import (
     _is_private_cidr,
     _parse_dnsmasq_leases,

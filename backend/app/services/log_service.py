@@ -30,6 +30,19 @@ async def enabled_platforms(db: AsyncSession) -> list[dict[str, Any]]:
     ]
 
 
+async def platform_streams(db: AsyncSession, provider: str = "openobserve") -> list[str]:
+    """列出平台可用的日志流（当前仅 OpenObserve 支持）。"""
+    from app.services.config_service import get_config_by_provider
+
+    row = await get_config_by_provider(db, CFG_LOG_PLATFORM, provider)
+    if row is None:
+        raise ConfigMissingError(f"日志平台 {provider}（未配置）")
+    client = build_platform_client(provider, decrypt_settings(row))
+    if not hasattr(client, "list_streams"):
+        return []
+    return await client.list_streams()
+
+
 async def query_logs(db: AsyncSession, platform: str, start_ts: int, end_ts: int,
                      keyword: str, host: str, limit: int,
                      keywords: list[str] | None = None,
