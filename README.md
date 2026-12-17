@@ -207,8 +207,8 @@ flowchart LR
 ### Docker Compose（推荐）
 
 ```bash
-git clone https://github.com/moyuwang110/myops.git
-cd myops
+git clone https://github.com/moyuwang110/MyOPS.git
+cd MyOPS
 cp .env.example .env
 # 编辑 .env，必须修改以下三项（REQUIRE_SECURE_SECRETS=true 时未修改会拒绝启动）：
 #   ADMIN_PASSWORD   管理员初始密码
