@@ -219,10 +219,10 @@ docker compose up -d --build
 
 访问 `http://<服务器IP>:8080`，使用 `admin` 与 `.env` 中的密码登录。
 
-可选内置日志平台 OpenObserve（默认端口 5080，账号密码可用 `ZO_ROOT_USER_EMAIL` / `ZO_ROOT_USER_PASSWORD` 覆盖）：
+内置日志平台 OpenObserve（默认端口 5080，账号密码可用 `ZO_ROOT_USER_EMAIL` / `ZO_ROOT_USER_PASSWORD` 覆盖），随主服务一并启动，无需额外命令：
 
 ```bash
-docker compose --profile logs up -d openobserve
+docker compose up -d
 ```
 
 启动后在「系统配置 → 日志平台」新增 OpenObserve，填写地址（容器内为 `http://openobserve:5080`）、组织、日志流与只读账号即可查询。

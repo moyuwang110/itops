@@ -974,7 +974,7 @@ docs/              <span class="c"># 设计文档</span></pre>
       <h3>9.4 发布与健康检查</h3>
       <ul>
         <li>构建：<code>docker compose build backend frontend</code>；前端为 node22 → nginx 多阶段构建。</li>
-        <li>启动：<code>docker compose up -d backend frontend</code>；日志平台按需 <code>--profile logs</code>。</li>
+        <li>启动：<code>docker compose up -d</code>；backend / frontend / openobserve（内置日志平台）一并启动。</li>
         <li>健康检查：后端 <code>/healthz</code>、<code>/api/v1/health</code>；容器状态应为 <code>healthy</code>。</li>
         <li>前端为 Hash 路由，Nginx 仅需托管静态资源与反代 <code>/api</code>，反代读超时 120s 以适配长耗时分析。</li>
         <li>升级建议：先备份数据库，再重建镜像；新增字段由启动期 schema diff 自动补齐。</li>

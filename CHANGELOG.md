@@ -14,6 +14,10 @@
 
 - **DHCP 信息模块下线**：移除侧边栏「DHCP 信息」菜单与页面、`/network-tools/dhcp*` 接口、Windows DHCP 租约推送（独立 X-Auth-Token）、租约快照存储、姓名映射及相关配置项（`DHCP_LEASE_FILES` / `DHCP_UPLOAD_TOKEN` / `DHCP_RETENTION_DAYS` / `DATA_DIR`）；保留地址扫描能力
 
+### 调整
+
+- **OpenObserve 改为默认组件**：取消 `logs` profile 可选部署，内置日志平台随 `docker compose up -d` 一并安装启动（日志查询与告警分析证据链的必要依赖）；数据卷仍为 `itops-o2data`，端口与账号密码仍可通过 `OPENOBSERVE_PORT` / `ZO_ROOT_USER_EMAIL` / `ZO_ROOT_USER_PASSWORD` 覆盖
+
 ## [0.4.0] - 2026-12-14
 
 ### 修复
