@@ -208,7 +208,6 @@ const menus = [
     title: '运维工具箱', icon: 'Tools',
     children: [
       { title: 'IPAM 管理', icon: 'Connection', path: '/ipam' },
-      { title: 'DHCP 信息', icon: 'Promotion', path: '/toolbox/dhcp' },
     ],
   },
   { title: 'AI 分析 Agent', icon: 'MagicStick', path: '/agents' },

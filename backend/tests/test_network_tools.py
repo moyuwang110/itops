@@ -1,13 +1,9 @@
-"""运维工具箱：地址扫描与 DHCP 解析测试。"""
+"""运维工具箱：地址扫描 CIDR 校验测试。"""
 from __future__ import annotations
 
 import pytest
 
-from app.services.network_tool_service import (
-    _is_private_cidr,
-    _parse_dnsmasq_leases,
-    _parse_isc_leases,
-)
+from app.services.network_tool_service import _is_private_cidr
 
 
 # ---------- CIDR 校验 ----------
@@ -47,48 +43,9 @@ def test_invalid_cidr_rejected():
         _is_private_cidr("not-a-cidr")
 
 
-# ---------- ISC dhcpd 租约解析 ----------
+def test_dhcp_routes_removed():
+    """DHCP 信息模块已下线：路由中不应再出现 dhcp。"""
+    from app.api.v1 import network_tools
 
-def test_parse_isc_leases():
-    content = """
-lease 192.168.1.100 {
-  starts 1 2026/09/30 08:00:00;
-  ends 1 2026/09/30 20:00:00;
-  hardware ethernet aa:bb:cc:dd:ee:ff;
-  client-hostname "desktop-01";
-}
-lease 192.168.1.101 {
-  starts 1 2026/09/30 09:00:00;
-  ends 1 2026/09/30 21:00:00;
-  hardware ethernet 11:22:33:44:55:66;
-}
-"""
-    leases = _parse_isc_leases(content)
-    assert len(leases) == 2
-    assert leases[0]["ip"] == "192.168.1.100"
-    assert leases[0]["mac"] == "aa:bb:cc:dd:ee:ff"
-    assert leases[0]["hostname"] == "desktop-01"
-    assert leases[0]["starts"] == "1 2026/09/30 08:00:00"
-    assert leases[0]["ends"] == "1 2026/09/30 20:00:00"
-    assert leases[1]["ip"] == "192.168.1.101"
-    assert leases[1]["hostname"] == ""
-
-
-# ---------- dnsmasq 租约解析 ----------
-
-def test_parse_dnsmasq_leases():
-    content = (
-        "1790760000 aa:bb:cc:dd:ee:ff 192.168.1.100 desktop-01 01:aa:bb:cc:dd:ee:ff\n"
-        "1790760100 11:22:33:44:55:66 192.168.1.101 * 01:11:22:33:44:55:66\n"
-    )
-    leases = _parse_dnsmasq_leases(content)
-    assert len(leases) == 2
-    assert leases[0]["ip"] == "192.168.1.100"
-    assert leases[0]["mac"] == "aa:bb:cc:dd:ee:ff"
-    assert leases[0]["hostname"] == "desktop-01"
-    assert leases[1]["hostname"] == ""
-
-
-def test_parse_dnsmasq_empty():
-    assert _parse_dnsmasq_leases("") == []
-    assert _parse_dnsmasq_leases("# comment\n") == []
+    paths = [getattr(route, "path", "") for route in network_tools.router.routes]
+    assert paths and all("dhcp" not in path for path in paths)

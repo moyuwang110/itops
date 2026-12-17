@@ -58,7 +58,6 @@ const routes = [
       { path: 'ipam', name: 'ipam', component: () => import('../views/ipam/IPAMView.vue'), meta: { title: 'IPAM 管理', icon: 'Connection' } },
       { path: 'toolbox', redirect: '/ipam' },
       { path: 'toolbox/scan', redirect: '/ipam' },
-      { path: 'toolbox/dhcp', name: 'toolbox-dhcp', component: () => import('../views/toolbox/DhcpInfoView.vue'), meta: { title: 'DHCP 信息', icon: 'Promotion' } },
       { path: 'agents', name: 'agents', component: () => import('../views/settings/AgentsView.vue'), meta: { title: 'AI 分析 Agent', icon: 'MagicStick' } },
       {
         path: 'settings/:tab?',

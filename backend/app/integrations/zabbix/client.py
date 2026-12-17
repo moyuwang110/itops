@@ -142,6 +142,14 @@ class ZabbixClient:
             _VERSION_CACHE[self.base_url] = version
         return version
 
+    async def call(self, method: str, params: dict[str, Any] | None = None) -> Any:
+        """通用 API 调用入口（供巡检报告等只读场景使用）。"""
+        return await self._call(method, params)
+
+    async def api_version(self) -> str:
+        """对外暴露版本查询。"""
+        return await self._api_version()
+
     async def _detect_auth_mode(self) -> None:
         """按版本选择认证方式：7.0+ 只能用 Bearer 头，6.x 用请求体 auth。"""
         self._mode_detected = True

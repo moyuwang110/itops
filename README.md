@@ -39,10 +39,10 @@ MYOPS 是一个**面向中小规模基础设施的自建运维平台**。它不�
 | **AI 根因分析** | 四家大模型降级链 | MiniMax / DeepSeek / 豆包 / 通义千问；上下文聚合；结构化报告；JSON 失败自动修复重试 |
 | **自动处置** | 白名单 Runbook + 人工二次确认 | Ping / 重启 Agent / 清理临时文件 / 重启服务；全量审计落库；未配置脚本自动禁用 |
 | **监控中心** | Zabbix 主机、监控项、问题查询 | 兼容 Zabbix 6.0 / 7.0 / 8.0（自动切换认证方式）；主机资源概览 |
-| **报表中心** | 报表输出 + 服务器运行分析 | 多主机批量（≤10 台）；Excel / HTML / PDF 三格式；数据缺口检测 |
+| **报表中心** | 报表输出 + 服务器运行分析 | **Zabbix 巡检报告（HTML/打印 PDF）**；多主机运行分析（≤10 台）；Excel / HTML / PDF 导出 |
 | **监控大屏** | 面向管理者的趋势大屏 | 7 天周趋势 + 24h 趋势 + 恢复率；30 秒自动刷新；深色科技风 |
 | **资产中心（CMDB）** | 6 类 CI + 自动发现 + 关系拓扑 | Zabbix / vCenter 每日同步；字段所有权隔离；失联不删除；字段级审计 |
-| **IPAM / DHCP** | 网段、VLAN、IP 地址与租约 | 冲突检测；每日自动扫描；DHCP 租约推送与姓名映射 |
+| **IPAM** | 网段、VLAN、IP 地址管理 | 冲突检测；每日自动扫描；变更审计与网段资产关联 |
 | **日志聚合** | OpenObserve 统一查询 | 日志流自动发现；字段映射可配；注入防护 |
 | **安全** | 凭据加密 + 会话管控 | Fernet 加密存储；接口脱敏；JWT 黑名单；登录限流；默认密钥启动强校验 |
 
@@ -90,7 +90,7 @@ flowchart LR
 | --- | --- |
 | 接入层 | Webhook 接收、定时同步、协议适配（Zabbix JSON-RPC / vCenter SOAP / OpenObserve SQL / OpenAI 兼容） |
 | 业务层 | 告警降噪、上下文聚合、分析编排、处置白名单、资产与 IP 管理、报表统计 |
-| 数据层 | 18 张表：告警 / 报告 / 用户 / 集成配置 / 资产 / IPAM / DHCP / 处置审计 |
+| 数据层 | 18 张表：告警 / 报告 / 用户 / 集成配置 / 资产 / IPAM / 处置审计 |
 | 展示层 | 工作台同屏分析、趋势大屏、报表导出、资产拓扑 |
 
 ---
@@ -117,7 +117,7 @@ flowchart LR
 | 工作台 | 菜单含 **告警工作台** 与 **AI 分析报告**；告警详情同屏集成 VMware 信息、指标趋势（告警时刻 markLine）、相关日志、AI 结论、通知时间线 |
 | 监控中心 | 菜单含 **Zabbix 主机 / 监控项查询 / 未恢复问题 / Vcenter**；主机概览页（主机组、Agent 可用性、CPU / 内存 / 磁盘进度条）；监控项历史(`history`)与趋势(`trend`)查询 |
 | 告警中心 | 告警列表（筛选/分页/按 IP 搜索）、已恢复告警、详情（报告 / 通知记录 / VMware 联动）、单条与批量确认 |
-| 报表中心 | **报表输出**：Zabbix 报表（告警总数 / 未恢复 / 已恢复 / 严重+灾难、每日趋势、级别分布、主机 TOP10、告警明细，最长 366 天）与 MYOPS 报表（告警接入、AI 分析、资产、IPAM、集成运行概览），均支持 **CSV 导出**（Excel 中文不乱码）；**服务器运行分析**：多主机批量查询（≤10 台，按页签展示），CPU / 内存 / 磁盘空间 / 磁盘 IO / 网络带宽 / 进程数，清洗聚合 + 异常归纳（阈值/尖峰）+ 数据缺口检测，支持 **Excel / HTML / PDF 三种导出**（Excel 含总览 + 每主机 4 Sheet；HTML/PDF 为内联 SVG 图表的排版报告） |
+| 报表中心 | **Zabbix 巡检报告**：实时取 Zabbix API 生成自包含 HTML 巡检报告（核心指标总览、巡检结论与风险分级、近 14 天告警堆叠趋势、未解决问题级别分布、周环比对比、严重及以上告警明细、问题 TOP10、主机可用性与采集状态、近 7 天告警明细、问题集中主机 TOP10、本周新增采集异常、维护窗口），浏览器打开即可打印/另存 PDF；**报表输出**：Zabbix 报表（告警总数 / 未恢复 / 已恢复 / 严重+灾难、每日趋势、级别分布、主机 TOP10、告警明细，最长 366 天）与 MYOPS 报表（告警接入、AI 分析、资产、IPAM、集成运行概览），均支持 **CSV 导出**（Excel 中文不乱码）；**服务器运行分析**：多主机批量查询（≤10 台，按页签展示），CPU / 内存 / 磁盘空间 / 磁盘 IO / 网络带宽 / 进程数，清洗聚合 + 异常归纳（阈值/尖峰）+ 数据缺口检测，支持 **Excel / HTML / PDF 三种导出**（Excel 含总览 + 每主机 4 Sheet；HTML/PDF 为内联 SVG 图表的排版报告） |
 | 日志聚合 | OpenObserve 统一查询（日志流下拉选择、字段映射可配），输出归一化结构（时间戳/主机/来源/级别/消息）；日志流不存在时提示可用流名 |
 | AI 根因分析 | MiniMax / DeepSeek / 豆包 / 通义千问 四供应商降级链；聚合告警+指标+日志上下文；结构化报告（根因/证据链/影响/处置/预防）；JSON 解析失败自动修复重试；错误透出供应商原始原因 |
 | 自动处置 | **Runbook 白名单 + 人工确认**：Ping / 重启 Zabbix Agent / 清理临时文件 / 重启服务；AI 处置建议关键词推荐，生成执行计划 → 二次确认 → 调用 Zabbix `script.execute` 执行；执行记录（含操作人、目标主机、结果）落库审计；未配置脚本自动禁用 |
@@ -126,7 +126,6 @@ flowchart LR
 | VMware 集成 | vCenter 虚拟机清单（电源状态 / OS / CPU / 内存 / 资源池）；**告警工作台 VMware 虚拟机信息卡片**（按主机 IP / 主机名自动匹配）；**Vcenter** 页面支持**列宽可调 + 列拖拽排序**（持久化 localStorage） |
 | 资产中心（内置 CMDB） | 6 类内置 CI（服务器 / 虚拟机 / 数据库 / 中间件 / 网络设备 / 应用）+ 有限自定义属性；**Zabbix / vCenter 自动发现**（每天 03:00 同步，也可手动触发）；**字段所有权隔离**（`discovered` / `manual` / `both`）；**失联不删除**（标记 `missing`）；CRUD + 软删除恢复 + 批量改字段；**关系管理与拓扑图**（1~2 跳力导向）；**字段级变更审计**；与告警详情 / 主机页 / IPAM / 仪表盘联动 |
 | IPAM 地址管理 | VLAN CRUD（ID 1–4094 校验）、网段 CRUD（CIDR / 网关 / 用途 / VLAN / 自动扫描开关）、IP 扫描入库 + 手工登记 / 释放、**冲突检测**（MAC 重复、已登记但未在线）、**每日自动扫描**（北京时间 02:00）、变更时间线；冲突页头部红色告警条；网段卡片显示**关联资产数** |
-| DHCP 信息 | 租约查询（搜索 / 状态筛选 / 排序 / 分页）、CSV / XLSX 导出、姓名映射、Windows DHCP 推送接口 |
 | 安全 | 第三方凭据 Fernet 加密存储；接口脱敏；JWT 登出黑名单落库；默认密钥/口令**启动强校验**；登录滑动窗口限频；处置白名单双重拦截 |
 
 ---
@@ -170,7 +169,7 @@ flowchart LR
 │   │   ├── api/v1/          # REST 接口（auth/configs/zabbix/ipam/webhooks/alerts/reports/logs/dashboard/vmware/assets/remediations/host-runtime/report-output）
 │   │   ├── core/            # config / database / security(Fernet+JWT) / exceptions / timeutil / rate_limit
 │   │   ├── integrations/    # 外部适配器：zabbix / llm(4家) / logs(OpenObserve) / notify(飞书+企微) / vmware
-│   │   ├── models/          # SQLAlchemy 模型（18 张表：告警/报告/用户/配置/资产/IPAM/DHCP/处置审计等）
+│   │   ├── models/          # SQLAlchemy 模型（18 张表：告警/报告/用户/配置/资产/IPAM/处置审计等）
 │   │   ├── schemas/         # Pydantic 请求/响应
 │   │   ├── services/        # 业务逻辑（alert/alert_sync/alert_noise/analysis/llm/log/metric/notify/report/config/prompt_builder/zabbix/ipam/network_tool/vmware/asset/asset_sync/remediation/host_runtime）
 │   │   └── main.py          # 应用入口（启动回收 processing 任务、清理过期黑名单、告警同步 / IPAM 扫描 / 资产同步后台循环）
@@ -179,7 +178,7 @@ flowchart LR
 │   └── Dockerfile
 ├── frontend/
 │   ├── src/
-│   │   ├── views/           # Dashboard / Screen(大屏) / Workbench / 告警 / 监控 / 日志 / 报表 / 资产 / IPAM / DHCP / 设置 / VMs
+│   │   ├── views/           # Dashboard / Screen(大屏) / Workbench / 告警 / 监控 / 日志 / 报表 / 资产 / IPAM / 设置 / VMs
 │   │   │   ├── alerts/      # AlertList / AlertDetail(工作台) / ResolvedAlerts
 │   │   │   ├── assets/      # AssetList / AssetType / AssetTopology / AssetChange
 │   │   │   ├── monitoring/  # Hosts / Monitoring / Problems / Runtime(运行分析)
@@ -271,6 +270,7 @@ npm run build
 | GET | `/reports` `/reports/{id}` `/reports/{id}/export` | 报告列表（支持时间/级别/关键词筛选）、详情、Markdown 导出 |
 | POST | `/reports/{id}/notify` | 手动推送报告到通知渠道 |
 | GET | `/report-output/zabbix` `/report-output/zabbix/export` | Zabbix 报表（自定义 `start`/`end`，最长 366 天）与 CSV 导出 |
+| GET | `/report-output/zabbix/inspection` | **Zabbix 巡检报告**（实时取数，自包含 HTML；`download=1` 下载） |
 | GET | `/report-output/itops` `/report-output/itops/export` | MYOPS 运维报表与 CSV 导出 |
 | GET | `/logs/platforms` `/logs/query` | 已启用日志平台列表、统一日志查询 |
 | GET | `/dashboard/summary` | 24h 告警统计、分析成功率、集成状态、**24h 告警趋势**（每小时 total/problem/resolved） |
@@ -307,7 +307,6 @@ npm run build
 | POST | `/remediations/plans/{id}/execute` | 二次确认后执行处置（校验告警未恢复 / 主机存在 / 不重复执行） |
 | GET | `/remediations/actions` | 处置执行记录（审计） |
 | GET | `/logs/streams` | OpenObserve 可用日志流列表 |
-| GET | `/dhcp/leases` `POST /dhcp/leases` | DHCP 租约查询 / Windows DHCP 推送（独立 Token） |
 | POST | `/network-tools/scan` | 地址扫描（仅私网、单次 ≤/24） |
 | GET | `/health` `/healthz` | 健康检查 |
 

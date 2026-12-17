@@ -4,8 +4,9 @@ from __future__ import annotations
 import csv
 import io
 from datetime import datetime, timedelta
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,7 +20,7 @@ from app.models.config import IntegrationConfig
 from app.models.constants import ALERT_PROBLEM, ALERT_RESOLVED
 from app.models.ipam import IPAddress
 from app.models.report import Report
-from app.services import asset_service
+from app.services import asset_service, inspection_report_service
 
 router = APIRouter(prefix="/report-output", tags=["report-output"],
                    dependencies=[Depends(get_current_user)])
@@ -250,6 +251,24 @@ async def zabbix_export(
         ])
     filename = f"zabbix-report-{s:%Y%m%d}-{e:%Y%m%d}.csv"
     return _csv_response(rows, filename)
+
+
+@router.get("/zabbix/inspection", summary="Zabbix 巡检报告（HTML，实时取数）")
+async def zabbix_inspection(
+    download: bool = Query(False, description="true 时作为附件下载，否则浏览器内预览/打印"),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    html, _ = await inspection_report_service.build(db)
+    filename = f"zabbix-inspection-{datetime.now():%Y%m%d-%H%M}.html"
+    disposition = "attachment" if download else "inline"
+    return Response(
+        content=html,
+        media_type="text/html; charset=utf-8",
+        headers={
+            "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(filename)}",
+            "Content-Length": str(len(html.encode("utf-8"))),
+        },
+    )
 
 
 @router.get("/itops", summary="MYOPS 运维报表（自定义时间范围）")

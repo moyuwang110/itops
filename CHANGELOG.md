@@ -4,6 +4,16 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### 新增
+
+- **Zabbix 巡检报告（HTML）**：报表中心 → 报表输出 → Zabbix 报表新增「巡检报告」「下载 HTML」入口。报告数据实时取自 Zabbix API（主机与接口、未解决问题、14 天告警事件、不支持监控项、维护窗口），输出自包含单文件 HTML，含核心指标总览（8 项 KPI）、巡检结论与风险分级、近 14 天告警堆叠趋势、未解决问题级别分布环形图、周环比对比、严重及以上告警明细、问题类型 TOP10、主机可用性与采集状态、近 7 天告警明细、问题集中主机 TOP10、本周新增采集异常、维护窗口；浏览器打开即可打印/另存 PDF。新增 `GET /report-output/zabbix/inspection` 接口与 `inspection_report_service`
+
+### 删除
+
+- **DHCP 信息模块下线**：移除侧边栏「DHCP 信息」菜单与页面、`/network-tools/dhcp*` 接口、Windows DHCP 租约推送（独立 X-Auth-Token）、租约快照存储、姓名映射及相关配置项（`DHCP_LEASE_FILES` / `DHCP_UPLOAD_TOKEN` / `DHCP_RETENTION_DAYS` / `DATA_DIR`）；保留地址扫描能力
+
 ## [0.4.0] - 2026-12-14
 
 ### 修复

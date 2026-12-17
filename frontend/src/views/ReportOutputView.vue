@@ -14,6 +14,10 @@
         />
         <el-button type="primary" :icon="Search" @click="load">查询</el-button>
         <el-button :icon="Download" :loading="exporting" @click="exportCsv">导出 CSV</el-button>
+        <template v-if="type === 'zabbix'">
+          <el-button type="success" :icon="Document" @click="openInspection(false)">巡检报告</el-button>
+          <el-button :icon="Files" @click="openInspection(true)">下载 HTML</el-button>
+        </template>
       </div>
     </div>
 
@@ -141,7 +145,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Download, Search } from '@element-plus/icons-vue'
+import { Document, Download, Files, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import api from '../utils/api'
 import EChart from '../components/EChart.vue'
@@ -367,6 +371,11 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+function openInspection(download) {
+  const url = `/api/v1/report-output/zabbix/inspection${download ? '?download=1' : ''}`
+  window.open(url, '_blank')
 }
 
 async function exportCsv() {
