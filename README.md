@@ -1,34 +1,133 @@
 # MYOPS 运维平台
 
-> 将「**告警接收 → 指标与日志上下文聚合 → AI 根因分析 → 报告沉淀 → IM 通知**」链路自动化，缩短 MTTR，减少运维人员在多平台间切换排查的成本。
+<p align="center">
+  <strong>告警接入 · AI 根因分析 · 自动处置 · 资产台账 · 监控报表</strong><br/>
+  把「发现问题 → 定位根因 → 处置闭环 → 复盘沉淀」收进一个界面
+</p>
 
-- **后端**：Python 3.11 + FastAPI（异步） + SQLAlchemy 2.0
-- **前端**：Vue 3 + Vite + Element Plus + ECharts
-- **存储**：SQLite 默认零配置，可一键切换 PostgreSQL
-- **部署**：Docker Compose 一键启动
-- **版本**：0.4.0
+<p align="center">
+  <img alt="version" src="https://img.shields.io/badge/version-0.4.0-blue" />
+  <img alt="python" src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white" />
+  <img alt="fastapi" src="https://img.shields.io/badge/FastAPI-async-009688?logo=fastapi&logoColor=white" />
+  <img alt="vue" src="https://img.shields.io/badge/Vue-3-42B883?logo=vuedotjs&logoColor=white" />
+  <img alt="docker" src="https://img.shields.io/badge/Deploy-Docker%20Compose-2496ED?logo=docker&logoColor=white" />
+  <img alt="license" src="https://img.shields.io/badge/License-MPL--2.0-green" />
+</p>
 
 ---
 
-## 功能特性
+## 一、这是什么
+
+MYOPS 是一个**面向中小规模基础设施的自建运维平台**。它不替代 Zabbix，而是站在监控系统之上补齐运维最耗时的那一段：告警进来之后，自动把**指标趋势、相关日志、虚拟机归属、资产台账**汇聚成上下文，交给大模型做根因分析，产出可沉淀的分析报告并推送到 IM；需要动手时，通过**白名单 Runbook** 在人工确认后执行处置。
+
+典型使用场景：
+
+- **夜班收到一条 CPU 打满告警**：平台自动拉取告警前后 30 分钟指标 + 主机日志 + 同机其他告警，AI 给出「根因 / 证据链 / 影响面 / 处置建议 / 预防措施」，并推送到飞书群；
+- **月初要做资源盘点**：直接在「报表中心」导出全量主机运行分析（Excel / HTML / PDF），或生成 Zabbix 告警周报；
+- **想知道某台机器归谁、跑什么**：资产中心按 IP / 主机名反查，自动发现 + 人工维护双轨，人工字段不会被同步覆盖；
+- **变更窗口被告警刷屏**：在告警工作台批量确认，报表与大屏统计不受干扰。
+
+**技术底座**：Python 3.11 + FastAPI（全异步）+ SQLAlchemy 2.0；Vue 3 + Vite + Element Plus + ECharts；SQLite 零配置起步，可一键切 PostgreSQL；Docker Compose 单机部署。
+
+---
+
+## 二、核心能力
+
+| 能力 | 一句话说明 | 亮点 |
+| --- | --- | --- |
+| **告警接入** | Zabbix Webhook + 60 秒定时兜底双通道 | 按 `event_id` 幂等；恢复报文不覆盖原始；去重/抑制/关联降噪 |
+| **AI 根因分析** | 四家大模型降级链 | MiniMax / DeepSeek / 豆包 / 通义千问；上下文聚合；结构化报告；JSON 失败自动修复重试 |
+| **自动处置** | 白名单 Runbook + 人工二次确认 | Ping / 重启 Agent / 清理临时文件 / 重启服务；全量审计落库；未配置脚本自动禁用 |
+| **监控中心** | Zabbix 主机、监控项、问题查询 | 兼容 Zabbix 6.0 / 7.0 / 8.0（自动切换认证方式）；主机资源概览 |
+| **报表中心** | 报表输出 + 服务器运行分析 | 多主机批量（≤10 台）；Excel / HTML / PDF 三格式；数据缺口检测 |
+| **监控大屏** | 面向管理者的趋势大屏 | 7 天周趋势 + 24h 趋势 + 恢复率；30 秒自动刷新；深色科技风 |
+| **资产中心（CMDB）** | 6 类 CI + 自动发现 + 关系拓扑 | Zabbix / vCenter 每日同步；字段所有权隔离；失联不删除；字段级审计 |
+| **IPAM / DHCP** | 网段、VLAN、IP 地址与租约 | 冲突检测；每日自动扫描；DHCP 租约推送与姓名映射 |
+| **日志聚合** | OpenObserve 统一查询 | 日志流自动发现；字段映射可配；注入防护 |
+| **安全** | 凭据加密 + 会话管控 | Fernet 加密存储；接口脱敏；JWT 黑名单；登录限流；默认密钥启动强校验 |
+
+---
+
+## 三、整体架构
+
+```mermaid
+flowchart LR
+    subgraph Ext[外部系统]
+        Z[Zabbix]
+        VC[vCenter]
+        O2[OpenObserve]
+        LLM[大模型 API]
+        IM[飞书 / 企业微信]
+    end
+
+    subgraph FE[前端 Vue 3]
+        UI[仪表盘 / 工作台 / 大屏 / 报表 / 资产 / 工具箱]
+    end
+
+    subgraph BE[后端 FastAPI]
+        API[REST API]
+        SVC[业务服务层]
+        AD[适配器层]
+        SVC --> AD
+        API --> SVC
+    end
+
+    subgraph Task[后台任务]
+        T1[告警同步 60s]
+        T2[IPAM 扫描 每日]
+        T3[资产同步 每日]
+    end
+
+    DB[(SQLite / PostgreSQL)]
+    UI -->|JWT / Cookie| API
+    AD --> Z & VC & O2 & LLM & IM
+    SVC --> DB
+    Task --> SVC
+    Z -->|Webhook| API
+```
+
+| 层 | 职责 |
+| --- | --- |
+| 接入层 | Webhook 接收、定时同步、协议适配（Zabbix JSON-RPC / vCenter SOAP / OpenObserve SQL / OpenAI 兼容） |
+| 业务层 | 告警降噪、上下文聚合、分析编排、处置白名单、资产与 IP 管理、报表统计 |
+| 数据层 | 18 张表：告警 / 报告 / 用户 / 集成配置 / 资产 / IPAM / DHCP / 处置审计 |
+| 展示层 | 工作台同屏分析、趋势大屏、报表导出、资产拓扑 |
+
+---
+
+## 四、文档索引
+
+| 文档 | 面向 | 内容 |
+| --- | --- | --- |
+| [设计文档](docs/01-设计文档.md) | 架构评审 / 开发 | 设计原则、模块划分、详细设计、数据模型、取舍与风险 |
+| [技术文档](docs/02-技术文档.md) | 开发 / 运维 | 技术栈、工程结构、关键实现、接口规范、部署运维 |
+| [功能文档](docs/03-功能文档.md) | 最终用户 | 快速开始、11 个模块操作指引、典型场景、FAQ |
+| [资产中心设计](docs/cmdb-design.md) | 开发 | CMDB 字段所有权、发现与关系推断细节 |
+| [部署文档](DEPLOY.md) | 运维 | 完整部署、配置顺序、备份与排障 |
+
+---
+
+## 五、功能特性
 
 | 模块 | 能力 |
 | --- | --- |
 | 告警接入 | Zabbix Webhook 接收（独立 Token 校验），按 `event_id` 幂等去重；恢复报文不覆盖 problem 原始报文；定时任务每 60 秒同步当前未恢复问题到本地库；告警列表含**主机 IP**列，Webhook 自动解析 IP 字段 |
 | 仪表盘 | 24 小时告警统计 + 分析成功率 + 最新告警 + 集成状态；**CPU / 内存 / 磁盘使用率 TOP5 主机**横向柱状图；**24 小时告警趋势折线**（全部 / 未恢复 / 已恢复）；主机可用性统计卡片 |
-| 监控大屏 | **面向领导的 Zabbix 监控态势大屏** `/#/screen`（无侧边栏、流式自适应）；只统计一般严重及以上告警；核心区为「近 7 天告警周趋势」堆叠面积（总量边框线 + 严重+灾难红层 + 一般严重黄层）+ 级别周分布 + 24h 小时趋势；右侧辅助趋势：主机活跃度周趋势、告警恢复率周趋势（带 90% 目标线）、资源 TOP5 主机圆弧、最新告警 5 条；30 秒自动刷新 |
-| 监控中心 | 菜单含 **Zabbix 主机 / 服务器运行分析 / 监控项查询 / 未恢复问题 / Vcenter**；Zabbix 主机/监控项/历史(`history`)/趋势(`trend`)/当前问题查询；**主机概览页**（主机组、Agent 可用性、CPU / 内存 / 磁盘使用率进度条）；**服务器运行分析**：自定义时间范围（快捷 近1小时/24小时/7天/30天），**支持多主机批量查询（上限10台，按页签展示）**，拉取 CPU / 内存 / 磁盘空间 / 磁盘 IO / 网络带宽 / 进程数指标，清洗聚合、异常归纳（阈值 + 尖峰检测）、数据缺口检测，趋势图带阈值线与异常点标记，支持 **Excel / HTML / PDF 三种导出**（Excel 含总览+每主机4 Sheet；HTML/PDF 为内联 SVG 图表的精美排版报告，PDF 走浏览器打印另存） |
-| 报表中心 | 菜单含 **报表输出** 与 **服务器运行分析**（原监控中心下，路由迁至 `/report-output/runtime`，旧地址自动跳转）；**报表输出**：Zabbix 报表（自定义时间范围：告警总数 / 未恢复 / 已恢复 / 严重+灾难、每日趋势、级别分布、主机 TOP10、告警明细）与 MYOPS 报表（告警接入、AI 分析、资产、IPAM、集成运行概览），均支持 **CSV 导出**（Excel 中文不乱码）；**服务器运行分析**：多主机批量查询（上限10台）、CPU / 内存 / 磁盘空间 / 磁盘 IO / 网络带宽 / 进程数指标分析与异常归纳，支持 **Excel / HTML / PDF 三种导出** |
-| 日志聚合 | OpenObserve 统一查询（日志流可选、字段映射可配），输出归一化结构（时间戳/主机/来源/级别/消息） |
-| AI 根因分析 | MiniMax / DeepSeek / 豆包 / 通义千问 四供应商降级链；聚合告警+指标+日志上下文；结构化报告（根因/证据链/影响/处置/预防）；JSON 解析失败自动修复重试 |
+| 监控大屏 | **面向领导的 Zabbix 监控态势大屏** `/#/screen`（无侧边栏、流式自适应）；只统计一般严重及以上告警；核心区为「近 7 天告警周趋势」堆叠面积 + 级别占比环形图 + 24h 小时趋势；右侧辅助趋势：主机活跃度、告警恢复率（带 90% 目标线）、资源 TOP5 圆弧、最新告警（可点击跳转）；30 秒自动刷新 |
+| 工作台 | 菜单含 **告警工作台** 与 **AI 分析报告**；告警详情同屏集成 VMware 信息、指标趋势（告警时刻 markLine）、相关日志、AI 结论、通知时间线 |
+| 监控中心 | 菜单含 **Zabbix 主机 / 监控项查询 / 未恢复问题 / Vcenter**；主机概览页（主机组、Agent 可用性、CPU / 内存 / 磁盘进度条）；监控项历史(`history`)与趋势(`trend`)查询 |
+| 告警中心 | 告警列表（筛选/分页/按 IP 搜索）、已恢复告警、详情（报告 / 通知记录 / VMware 联动）、单条与批量确认 |
+| 报表中心 | **报表输出**：Zabbix 报表（告警总数 / 未恢复 / 已恢复 / 严重+灾难、每日趋势、级别分布、主机 TOP10、告警明细，最长 366 天）与 MYOPS 报表（告警接入、AI 分析、资产、IPAM、集成运行概览），均支持 **CSV 导出**（Excel 中文不乱码）；**服务器运行分析**：多主机批量查询（≤10 台，按页签展示），CPU / 内存 / 磁盘空间 / 磁盘 IO / 网络带宽 / 进程数，清洗聚合 + 异常归纳（阈值/尖峰）+ 数据缺口检测，支持 **Excel / HTML / PDF 三种导出**（Excel 含总览 + 每主机 4 Sheet；HTML/PDF 为内联 SVG 图表的排版报告） |
+| 日志聚合 | OpenObserve 统一查询（日志流下拉选择、字段映射可配），输出归一化结构（时间戳/主机/来源/级别/消息）；日志流不存在时提示可用流名 |
+| AI 根因分析 | MiniMax / DeepSeek / 豆包 / 通义千问 四供应商降级链；聚合告警+指标+日志上下文；结构化报告（根因/证据链/影响/处置/预防）；JSON 解析失败自动修复重试；错误透出供应商原始原因 |
 | 自动处置 | **Runbook 白名单 + 人工确认**：Ping / 重启 Zabbix Agent / 清理临时文件 / 重启服务；AI 处置建议关键词推荐，生成执行计划 → 二次确认 → 调用 Zabbix `script.execute` 执行；执行记录（含操作人、目标主机、结果）落库审计；未配置脚本自动禁用 |
 | 分析触发 | 告警到达按开关自动入队；界面手动/重新触发；**后台异步执行**，界面轮询状态（pending/processing/success/failed） |
 | 通知推送 | 飞书 interactive 卡片 + 企业微信 markdown，支持签名校验；自动或手动推送，超长自动截断并附报告链接 |
-| VMware 集成 | vCenter 虚拟机清单（电源状态 / OS / CPU / 内存 / 资源池）；**告警工作台 VMware 虚拟机信息卡片**（按主机 IP / 主机名自动匹配）；**Vcenter**（原虚拟机管理）页面支持**列宽可调 + 列拖拽排序**（Sortable.js，持久化 localStorage） |
-| 资产中心（内置 CMDB） | 6 类内置 CI（服务器 / 虚拟机 / 数据库 / 中间件 / 网络设备 / 应用）+ 有限自定义属性；**Zabbix / vCenter 自动发现**（每天 03:00 自动同步，也可手动触发）；**字段所有权隔离**（`discovered` / `manual` / `both`，人工填写的机房 / 机柜 / 序列号不会被同步冲掉）；**失联不删除**（源中消失标记 `missing`）；CI 实例 CRUD + 软删除恢复 + 批量改字段；**关系管理**（手工挂关系 + 自动推断 `same_asset` + 一键采纳）与**关系拓扑图**（1~2 跳力导向图）；**字段级变更审计**；与告警详情 / 主机页 / IPAM 网段 / 仪表盘联动 |
-| IPAM 地址管理 | VLAN CRUD（ID 1–4094 校验）、网段 CRUD（CIDR / 网关 / 用途 / VLAN 关联 / 自动扫描开关）、IP 地址扫描入库 + 手工登记 / 释放、**冲突检测**（MAC 重复、已登记但扫描未在线）、**每日自动扫描**（北京时间 02:00）、变更记录时间线；冲突 IP 页面头部红色告警条；网段卡片显示**关联资产数**（按资产主 IP 落在 CIDR 内实时统计） |
-| Web 工作台 | 告警详情同屏集成 VMware 虚拟机信息、指标趋势图（ECharts + 告警时刻 markLine）、相关日志、AI 结论、通知时间线；亮/暗/跟随系统三态主题；响应式布局 |
-| 安全 | 第三方凭据 Fernet 加密存储；接口脱敏；JWT 登出黑名单落库；默认密钥/口令**启动强校验**（生产模式未更换拒绝启动）；登录接口滑动窗口频率限制 |
+| VMware 集成 | vCenter 虚拟机清单（电源状态 / OS / CPU / 内存 / 资源池）；**告警工作台 VMware 虚拟机信息卡片**（按主机 IP / 主机名自动匹配）；**Vcenter** 页面支持**列宽可调 + 列拖拽排序**（持久化 localStorage） |
+| 资产中心（内置 CMDB） | 6 类内置 CI（服务器 / 虚拟机 / 数据库 / 中间件 / 网络设备 / 应用）+ 有限自定义属性；**Zabbix / vCenter 自动发现**（每天 03:00 同步，也可手动触发）；**字段所有权隔离**（`discovered` / `manual` / `both`）；**失联不删除**（标记 `missing`）；CRUD + 软删除恢复 + 批量改字段；**关系管理与拓扑图**（1~2 跳力导向）；**字段级变更审计**；与告警详情 / 主机页 / IPAM / 仪表盘联动 |
+| IPAM 地址管理 | VLAN CRUD（ID 1–4094 校验）、网段 CRUD（CIDR / 网关 / 用途 / VLAN / 自动扫描开关）、IP 扫描入库 + 手工登记 / 释放、**冲突检测**（MAC 重复、已登记但未在线）、**每日自动扫描**（北京时间 02:00）、变更时间线；冲突页头部红色告警条；网段卡片显示**关联资产数** |
+| DHCP 信息 | 租约查询（搜索 / 状态筛选 / 排序 / 分页）、CSV / XLSX 导出、姓名映射、Windows DHCP 推送接口 |
+| 安全 | 第三方凭据 Fernet 加密存储；接口脱敏；JWT 登出黑名单落库；默认密钥/口令**启动强校验**；登录滑动窗口限频；处置白名单双重拦截 |
 
 ---
 
@@ -68,19 +167,23 @@
 .
 ├── backend/
 │   ├── app/
-│   │   ├── api/v1/          # REST 接口（auth/configs/zabbix/ipam/webhooks/alerts/reports/logs/dashboard/vmware/assets）
+│   │   ├── api/v1/          # REST 接口（auth/configs/zabbix/ipam/webhooks/alerts/reports/logs/dashboard/vmware/assets/remediations/host-runtime/report-output）
 │   │   ├── core/            # config / database / security(Fernet+JWT) / exceptions / timeutil / rate_limit
-│   │   ├── integrations/    # 外部适配器：zabbix / llm(4家) / logs(3家) / notify(飞书+企微) / vmware
-│   │   ├── models/          # SQLAlchemy 模型（alert/report/config/revoked_token/agent/ipam/asset 五张表）
+│   │   ├── integrations/    # 外部适配器：zabbix / llm(4家) / logs(OpenObserve) / notify(飞书+企微) / vmware
+│   │   ├── models/          # SQLAlchemy 模型（18 张表：告警/报告/用户/配置/资产/IPAM/DHCP/处置审计等）
 │   │   ├── schemas/         # Pydantic 请求/响应
-│   │   ├── services/        # 业务逻辑（alert/alert_sync/alert_noise/analysis/llm/log/metric/notify/report/config/prompt_builder/zabbix/ipam/network_tool/vmware/asset/asset_sync）
-│   │   └── main.py          # 应用入口（含启动回收 processing 任务、清理过期黑名单、Zabbix 告警同步后台循环、IPAM 每日扫描后台循环、资产每日同步后台循环 + 内置类型播种）
-│   ├── tests/               # pytest 单元测试（167 个）
+│   │   ├── services/        # 业务逻辑（alert/alert_sync/alert_noise/analysis/llm/log/metric/notify/report/config/prompt_builder/zabbix/ipam/network_tool/vmware/asset/asset_sync/remediation/host_runtime）
+│   │   └── main.py          # 应用入口（启动回收 processing 任务、清理过期黑名单、告警同步 / IPAM 扫描 / 资产同步后台循环）
+│   ├── scripts/             # 运维脚本（数据迁移等）
+│   ├── tests/               # pytest 单元测试（190+ 项）
 │   └── Dockerfile
 ├── frontend/
 │   ├── src/
-│   │   ├── views/           # Login / Dashboard / AlertList / AlertDetail(工作台) / Monitoring / Hosts / Problems / Logs / Reports / Settings / Agents / VMs / IPAM / DhcpInfo
-│   │   │   └── assets/      # AssetList / AssetType / AssetTopology / AssetChange（资产中心四页面）
+│   │   ├── views/           # Dashboard / Screen(大屏) / Workbench / 告警 / 监控 / 日志 / 报表 / 资产 / IPAM / DHCP / 设置 / VMs
+│   │   │   ├── alerts/      # AlertList / AlertDetail(工作台) / ResolvedAlerts
+│   │   │   ├── assets/      # AssetList / AssetType / AssetTopology / AssetChange
+│   │   │   ├── monitoring/  # Hosts / Monitoring / Problems / Runtime(运行分析)
+│   │   │   ├── ipam/ logs/ reports/ settings/ toolbox/ virtualization/
 │   │   ├── layouts/         # MainLayout（折叠侧栏 + 响应式抽屉）
 │   │   ├── stores/          # auth / theme（三态）
 │   │   ├── utils/           # api（axios 拦截器+401 处理+withCredentials）/ format（级别映射与时间格式化）
@@ -88,9 +191,12 @@
 │   ├── nginx.conf           # SPA + /api 反代（proxy_read_timeout 120s）
 │   └── Dockerfile           # node22 → nginx 多阶段
 ├── docs/
-│   └── cmdb-design.md       # 内置资产中心（CMDB）详细设计
+│   ├── 01-设计文档.md       # 设计文档（架构 / 模块 / 数据 / 取舍）
+│   ├── 02-技术文档.md       # 技术文档（实现 / 接口 / 部署运维）
+│   ├── 03-功能文档.md       # 功能文档（面向用户的操作指引）
+│   └── cmdb-design.md       # 资产中心（CMDB）详细设计
 ├── .env.example             # 环境变量模板（含默认密钥强校验说明）
-├── docker-compose.yml       # 一键部署（含可选 postgres profile）
+├── docker-compose.yml       # 一键部署（含可选 postgres / logs profile）
 ├── LICENSE                  # Mozilla Public License 2.0
 └── DEPLOY.md                # 详细部署与运维指引
 ```
@@ -102,7 +208,8 @@
 ### Docker Compose（推荐）
 
 ```bash
-cd itops
+git clone https://github.com/moyuwang110/myops.git
+cd myops
 cp .env.example .env
 # 编辑 .env，必须修改以下三项（REQUIRE_SECURE_SECRETS=true 时未修改会拒绝启动）：
 #   ADMIN_PASSWORD   管理员初始密码
@@ -129,7 +236,7 @@ docker compose --profile logs up -d openobserve
 # 后端
 cd backend
 python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m pytest                  # 167 passed
+.venv/bin/python -m pytest                  # 190+ passed
 .venv/bin/python -m uvicorn app.main:app --reload --port 8010
 
 # 前端
@@ -192,7 +299,16 @@ npm run build
 | GET | `/assets/stats` | 资产统计（各类型数量、状态分布、失联数、待确认关系数） |
 | GET | `/assets/subnet-assets` | 各 IPAM 网段内的资产数量 |
 | GET | `/assets/changes` | 全局变更记录（分页 + 关键字 / 动作 / 操作人筛选） |
-| POST | `/network-tools/scan` | 地址扫描 |
+| GET | `/assets/export` `POST /assets/import` | 资产导出 / 导入（CSV、XLSX，按类型分流、幂等回填） |
+| GET | `/host-runtime/analysis` | 服务器运行分析（`host_ids` 多主机 ≤10、任意起止时间；返回指标聚合 / 异常归纳 / 数据缺口） |
+| GET | `/host-runtime/export` | 运行分析导出（`format=xlsx|html|pdf`） |
+| GET | `/remediations/runbooks` | 处置 Runbook 白名单（含 Zabbix 脚本可用性） |
+| POST | `/remediations/plans` | 基于告警生成处置计划（不执行） |
+| POST | `/remediations/plans/{id}/execute` | 二次确认后执行处置（校验告警未恢复 / 主机存在 / 不重复执行） |
+| GET | `/remediations/actions` | 处置执行记录（审计） |
+| GET | `/logs/streams` | OpenObserve 可用日志流列表 |
+| GET | `/dhcp/leases` `POST /dhcp/leases` | DHCP 租约查询 / Windows DHCP 推送（独立 Token） |
+| POST | `/network-tools/scan` | 地址扫描（仅私网、单次 ≤/24） |
 | GET | `/health` `/healthz` | 健康检查 |
 
 > 接口完整结构可在本地以 `ENABLE_DOCS=true` 启动后访问 `/docs`（Swagger UI）。生产模板默认 `ENABLE_DOCS=false`。
@@ -213,7 +329,7 @@ Zabbix 告警 Webhook
                                          ▼
                           ┌───────────────────────────────┐
                           │  1. 指标上下文（Zabbix 历史/趋势）│
-                          │  2. 日志上下文（多平台 OR 检索）  │
+                          │  2. 日志上下文（OpenObserve 归一化检索）│
                           │  3. VMware 虚拟机信息（如已配置） │
                           │  4. LLM 根因分析（主供应商→降级） │
                           │  5. 结构化报告落库 + Markdown    │
@@ -316,7 +432,7 @@ Zabbix 主机 / vCenter 虚拟机
 
 ## 验证
 
-- 后端测试：`cd backend && .venv/bin/python -m pytest`（167 passed，覆盖去重、脱敏、降级、JSON 解析容错、签名、JWT 黑名单、IPAM CRUD、资产中心 CRUD / 字段所有权 / 同步 / 关系推断 / 拓扑等）
+- 后端测试：`cd backend && .venv/bin/python -m pytest`（190+ 通过，覆盖去重、脱敏、降级、JSON 解析容错、签名、JWT 黑名单、IPAM CRUD、资产中心字段所有权 / 同步 / 关系推断、处置白名单、运行分析聚合与导出等）
 - 前端构建：`cd frontend && npm run build`（零错误）
 
 ---
